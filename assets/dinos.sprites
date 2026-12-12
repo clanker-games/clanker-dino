@@ -1,0 +1,88 @@
+# The dinosaurs (art/make_dinos.py draws them from 3D shapes in art/dinos.py).
+# Each is 16 headings, clockwise from east, of 8 frames:
+# stand, walk0, walk1, walk2, walk3, crouch, slump, dead;
+# its shadow the same headings of 4: stand, crouch, slump, dead,
+# drawn first with the Darker blend. The origin is the dinosaur's position.
+
+sprite dino_duckbill
+png dinos.png 0 0 29 33 128
+origin 14 17
+
+sprite shadow_duckbill
+png dinos.png 0 33 29 33 64
+origin 14 17
+
+sprite dino_raptor
+png dinos.png 0 66 23 24 128
+origin 11 12
+
+sprite shadow_raptor
+png dinos.png 0 90 23 24 64
+origin 11 12
+
+sprite dino_hornface
+png dinos.png 0 114 45 51 128
+origin 20 25
+
+sprite shadow_hornface
+png dinos.png 0 165 45 51 64
+origin 20 25
+
+sprite dino_clubtail
+png dinos.png 0 216 36 43 128
+origin 16 21
+
+sprite shadow_clubtail
+png dinos.png 0 259 36 43 64
+origin 16 21
+
+sprite dino_longneck
+png dinos.png 0 302 84 101 128
+origin 36 48
+
+sprite shadow_longneck
+png dinos.png 0 403 84 101 64
+origin 36 48
+
+sprite dino_tyrant
+png dinos.png 0 504 54 58 128
+origin 26 29
+
+sprite shadow_tyrant
+png dinos.png 0 562 54 58 64
+origin 26 29
+
+# Stars that circle over a stunned dinosaur.
+sprite daze
+origin 6 3
+.............
+...n.........
+.............
+...........n.
+....C........
+...CDC.......
+....C........
+
+.............
+.............
+..n.......n..
+.............
+......C......
+.....CDC.....
+......C......
+
+.............
+........n....
+.C...........
+CDC..........
+.C.......C...
+........CDC..
+.........C...
+
+.............
+......n......
+.............
+..C.......C..
+.CDC.....CDC.
+..C.......C..
+.............

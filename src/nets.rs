@@ -92,26 +92,43 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
 /// The nets, laid or over what they caught.
 pub fn draw(world: &World, d: &mut DrawList) {
     for (i, net) in world.nets.iter().enumerate() {
-        let r = yd(world.tuning.nets.radius);
-        let color = if net.caught.is_some() {
-            Color::hex(0xe8dcb0)
-        } else {
-            Color::hex(0xc8b888).with_alpha(170)
-        };
-        let id = i as u32;
-        let corners = [
-            net.pos + vec2(-r, -r),
-            net.pos + vec2(r, -r),
-            net.pos + vec2(r, r),
-            net.pos + vec2(-r, r),
-        ];
-        d.stroke(&corners, 1.0, color).closed().tag("net", id);
-        for k in 1..4 {
-            let f = k as f32 / 4.0 * 2.0 - 1.0;
-            d.line(net.pos + vec2(f * r, -r), net.pos + vec2(f * r, r), color)
-                .tag("net", id);
-            d.line(net.pos + vec2(-r, f * r), net.pos + vec2(r, f * r), color)
-                .tag("net", id);
+        if net.caught.is_none() {
+            mesh(world, i, d);
         }
+    }
+}
+
+/// A net with a dinosaur in it, drawn over the dinosaur.
+pub fn draw_caught(world: &World, d: &mut DrawList) {
+    for (i, net) in world.nets.iter().enumerate() {
+        if net.caught.is_some() {
+            mesh(world, i, d);
+        }
+    }
+}
+
+/// A net's square and its mesh.
+fn mesh(world: &World, i: usize, d: &mut DrawList) {
+    let net = &world.nets[i];
+    let r = yd(world.tuning.nets.radius);
+    let color = if net.caught.is_some() {
+        Color::hex(0xe8dcb0)
+    } else {
+        Color::hex(0xc8b888).with_alpha(170)
+    };
+    let id = i as u32;
+    let corners = [
+        net.pos + vec2(-r, -r),
+        net.pos + vec2(r, -r),
+        net.pos + vec2(r, r),
+        net.pos + vec2(-r, r),
+    ];
+    d.stroke(&corners, 1.0, color).closed().tag("net", id);
+    for k in 1..4 {
+        let f = k as f32 / 4.0 * 2.0 - 1.0;
+        d.line(net.pos + vec2(f * r, -r), net.pos + vec2(f * r, r), color)
+            .tag("net", id);
+        d.line(net.pos + vec2(-r, f * r), net.pos + vec2(r, f * r), color)
+            .tag("net", id);
     }
 }

@@ -840,40 +840,81 @@ pub fn oval(center: Vec2, length: f32, width: f32, angle: f32) -> Vec<Vec2> {
         .collect()
 }
 
-fn colors(species: Species) -> (Color, Color) {
+/// Headings each dinosaur is drawn at, clockwise from east, and the frames of
+/// each: still, four steps of a walk, the crouch before its move, slumped
+/// when stunned, and dead on its side (art/dinos.py draws them).
+pub const HEADINGS: u32 = 16;
+const POSES: u32 = 8;
+const WALK: u32 = 1;
+const CROUCH: u32 = 5;
+const SLUMP: u32 = 6;
+const DEAD: u32 = 7;
+/// Its shadow's frames at each heading: still, crouched, slumped, dead.
+const SHADOWS: u32 = 4;
+
+/// The sprite of a species and of its shadow, and where its head is: pixels
+/// ahead of its position and up the screen, for the stars of a stun.
+pub fn art(species: Species) -> (&'static str, &'static str, Vec2) {
     match species {
-        Species::Duckbill => (Color::hex(0x8a7a52), Color::hex(0xb8a878)),
-        Species::Raptor => (Color::hex(0x7a4a32), Color::hex(0xc28a5a)),
-        Species::Hornface => (Color::hex(0x6a6a4a), Color::hex(0x9a9a72)),
-        Species::Clubtail => (Color::hex(0x5a5a62), Color::hex(0x8a8a90)),
-        Species::Longneck => (Color::hex(0x5a6a5a), Color::hex(0x8aa08a)),
-        Species::Tyrant => (Color::hex(0x5a3a2a), Color::hex(0x9a6a4a)),
+        Species::Duckbill => ("dino_duckbill", "shadow_duckbill", vec2(7.0, 5.0)),
+        Species::Raptor => ("dino_raptor", "shadow_raptor", vec2(8.0, 6.0)),
+        Species::Hornface => ("dino_hornface", "shadow_hornface", vec2(10.0, 5.0)),
+        Species::Clubtail => ("dino_clubtail", "shadow_clubtail", vec2(9.0, 3.0)),
+        Species::Longneck => ("dino_longneck", "shadow_longneck", vec2(25.0, 12.0)),
+        Species::Tyrant => ("dino_tyrant", "shadow_tyrant", vec2(11.0, 9.0)),
     }
 }
 
-/// A dinosaur: its shadow, tail, body, head, the spears stuck in it, and the
+/// The nearest of the drawn headings to `heading`.
+pub fn heading_frame(heading: f32) -> u32 {
+    let step = std::f32::consts::TAU / HEADINGS as f32;
+    ((heading / step).round() as i32).rem_euclid(HEADINGS as i32) as u32
+}
+
+/// Its pose: the frame at its heading, and its shadow's.
+fn pose(dino: &Dino, row: &SpeciesTuning, tick: u32) -> (u32, u32) {
+    match dino.state {
+        State::Dead => (DEAD, 3),
+        State::Stunned => (SLUMP, 2),
+        State::Telegraph => (CROUCH, 1),
+        // The lunge is the longest stride of the walk.
+        State::Lunge => (WALK + 1, 0),
+        _ => {
+            let speed = (dino.pos - dino.last).length();
+            if speed < 0.02 {
+                return (0, 0);
+            }
+            // A step's length is about a tenth of its body: it steps faster as
+            // it goes faster, never more than once in three ticks.
+            let every = (yd(row.length) * 0.1 / speed).clamp(3.0, 16.0) as u32;
+            (WALK + (tick / every + dino.id * 3) % 4, 0)
+        }
+    }
+}
+
+/// Its shadow, cast to the bottom right on the ground, one shade darker.
+/// Every dinosaur's shadow is drawn before any of them, so shadows that cross
+/// darken once and none falls on a dinosaur.
+pub fn draw_shadow(dino: &Dino, row: &SpeciesTuning, tick: u32, d: &mut DrawList) {
+    let (_, shadow, _) = art(dino.species);
+    let (_, frame) = pose(dino, row, tick);
+    d.sprite(shadow, dino.pos)
+        .frame(heading_frame(dino.heading) * SHADOWS + frame)
+        .blend(Blend::Darker)
+        .tag("dino", dino.id);
+}
+
+/// A dinosaur: its sprite at its heading and pose, a flash while it crouches
+/// and strikes, stars while it is stunned, the spears stuck in it, and the
 /// telegraph's line when it crouches.
-pub fn draw(dino: &Dino, row: &SpeciesTuning, d: &mut DrawList) {
-    let (body_color, light) = colors(dino.species);
-    let len = yd(row.length);
-    let wid = yd(row.width);
+pub fn draw(dino: &Dino, row: &SpeciesTuning, tick: u32, d: &mut DrawList) {
+    let (sprite, _, head) = art(dino.species);
     let f = dino.facing();
     let side = f.perpendicular();
-    let crouch = matches!(dino.state, State::Telegraph);
-    let tone = match dino.state {
-        State::Dead => Color::hex(0x5a5048),
-        State::Stunned => Color::hex(0x8a8070),
-        State::Telegraph | State::Lunge => Color::hex(0xb04a32),
-        _ => body_color,
-    };
+    let len = yd(row.length);
+    let wid = yd(row.width);
     let id = dino.id;
-    d.ellipse(
-        dino.pos + vec2(2.0, 3.0),
-        len * 0.45,
-        wid * 0.55,
-        Color::hex(0x101810).with_alpha(80),
-    )
-    .tag("dino", id);
+    let crouch = matches!(dino.state, State::Telegraph);
     if crouch && row.lunge_speed <= 0.0 {
         // The telegraph of a move that does not travel: the ring it hits.
         let points = crate::noise::circle_points(dino.pos, reach(dino, row));
@@ -881,7 +922,7 @@ pub fn draw(dino: &Dino, row: &SpeciesTuning, d: &mut DrawList) {
             .closed()
             .tag("telegraph", id);
     } else if crouch {
-        // The telegraph: the lunge's line on the ground, and the crouch.
+        // The telegraph: the lunge's line on the ground.
         let reach = dino.lunge * yd(row.lunge_speed * row.lunge_time);
         d.stroke(
             &[dino.pos, dino.pos + reach],
@@ -890,114 +931,26 @@ pub fn draw(dino: &Dino, row: &SpeciesTuning, d: &mut DrawList) {
         )
         .tag("telegraph", id);
     }
-    let tail = [dino.pos - f * len * 0.3, dino.pos - f * len * 0.8];
-    d.stroke(&tail, wid * 0.5, tone).tag("dino", id);
-    // Legs, a stride while it moves.
-    let stride = if matches!(
-        dino.state,
-        State::Graze | State::Alert | State::Dead | State::Stunned
-    ) {
-        0.0
-    } else {
-        0.25
-    };
-    for s in [-1.0, 1.0] {
-        let foot = dino.pos + side * (s * wid * 0.6) + f * (s * stride * len);
-        d.line(dino.pos + side * (s * wid * 0.3), foot, tone)
+    let (pose, _) = pose(dino, row, tick);
+    let frame = heading_frame(dino.heading) * POSES + pose;
+    d.sprite(sprite, dino.pos).frame(frame).tag("dino", id);
+    if matches!(dino.state, State::Telegraph | State::Lunge) && (tick / 4).is_multiple_of(2) {
+        // The warning: it flashes a shade lighter, every other few ticks.
+        d.sprite(sprite, dino.pos)
+            .frame(frame)
+            .blend(Blend::Lighter)
             .tag("dino", id);
     }
-    let squash = if crouch { 0.85 } else { 1.0 };
-    d.polygon(
-        &oval(dino.pos, len * 0.75 * squash, wid * 1.25, dino.heading),
-        tone,
-    )
-    .tag("dino", id);
-    d.polygon(
-        &oval(
-            dino.pos + f * len * 0.05,
-            len * 0.45,
-            wid * 0.5,
-            dino.heading,
-        ),
-        light.with_alpha(110),
-    )
-    .tag("dino", id);
-    let head = if dino.species == Species::Longneck {
-        // The neck reaches far ahead of the body, and the head is small.
-        let head = dino.pos + f * len * 0.85;
-        d.stroke(&[dino.pos + f * len * 0.3, head], wid * 0.22, tone)
+    let crown = dino.pos + f * head.x - vec2(0.0, head.y);
+    if dino.state == State::Stunned {
+        d.sprite("daze", crown - vec2(0.0, 6.0))
+            .frame((tick / 6) % 4)
             .tag("dino", id);
-        d.ellipse(head, wid * 0.32, wid * 0.32, tone)
-            .tag("dino", id);
-        d.ellipse(head + f * wid * 0.12, wid * 0.14, wid * 0.14, light)
-            .tag("dino", id);
-        head
-    } else {
-        let head = dino.pos + f * len * 0.45;
-        let size = if dino.species == Species::Tyrant {
-            0.75
-        } else {
-            0.55
-        };
-        d.ellipse(head, wid * size, wid * size, tone)
-            .tag("dino", id);
-        head
-    };
-    if dino.species == Species::Tyrant {
-        // The jaw's line, and the small arms.
-        d.stroke(
-            &[
-                head + side * wid * 0.4,
-                head + f * wid * 0.7,
-                head - side * wid * 0.4,
-            ],
-            1.5,
-            Color::hex(0xe8e0c8),
-        )
-        .tag("dino", id);
-        for s in [-1.0, 1.0] {
-            let root = dino.pos + f * len * 0.25 + side * (s * wid * 0.45);
-            d.line(root, root + f * wid * 0.35, tone).tag("dino", id);
-        }
-    }
-    if dino.species == Species::Hornface {
-        // The frill behind the head and the horns over it.
-        d.polygon(
-            &oval(head - f * wid * 0.35, wid * 0.5, wid * 1.3, dino.heading),
-            light,
-        )
-        .tag("dino", id);
-        for s in [-1.0, 1.0] {
-            let root = head + f * wid * 0.2 + side * (s * wid * 0.25);
-            d.stroke(&[root, root + f * wid * 0.8], 2.0, Color::hex(0xe8e0c8))
-                .tag("dino", id);
-        }
-    }
-    if dino.species == Species::Clubtail {
-        // Plates down the back and the club at the tail's end.
-        for k in 0..4 {
-            let at = dino.pos + f * (len * (0.2 - 0.15 * k as f32));
-            d.ellipse(at, wid * 0.22, wid * 0.22, light).tag("dino", id);
-        }
-        d.ellipse(tail[1], wid * 0.45, wid * 0.45, light)
-            .tag("dino", id);
-    }
-    if dino.species == Species::Duckbill {
-        d.ellipse(head + f * wid * 0.45, wid * 0.3, wid * 0.3, light)
-            .tag("dino", id);
-    } else if dino.alive() && row.predator {
-        d.ellipse(
-            head + f * wid * 0.15 + side * wid * 0.18,
-            1.0,
-            1.0,
-            Color::hex(0xf0d040),
-        )
-        .tag("dino", id);
     }
     for i in 0..dino.spears.min(8) {
-        let at = dino.pos
+        let at = dino.pos - vec2(0.0, wid * 0.4)
             + f * (len * (0.15 - 0.1 * i as f32))
-            + side * (wid * if i % 2 == 0 { 0.3 } else { -0.3 });
+            + side * (wid * if i % 2 == 0 { 0.25 } else { -0.25 });
         d.stroke(
             &[
                 at,

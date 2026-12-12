@@ -814,7 +814,7 @@ impl Game for World {
 
     /// Every file in `assets/`, by its path from that folder, embedded with
     /// `include_bytes!`: the palette, the sprites and the ground maps, which
-    /// `python3 art/make_assets.py` writes. A test (tests/terrain.rs) fails on a
+    /// `python3 art/make_assets.py` and `python3 art/make_dinos.py` write. A test (tests/terrain.rs) fails on a
     /// file there that this list leaves out.
     const ASSETS: &'static [AssetFile<'static>] = &[
         AssetFile {
@@ -828,6 +828,14 @@ impl Game for World {
         AssetFile {
             name: "village.sprites",
             bytes: include_bytes!("../assets/village.sprites"),
+        },
+        AssetFile {
+            name: "dinos.png",
+            bytes: include_bytes!("../assets/dinos.png"),
+        },
+        AssetFile {
+            name: "dinos.sprites",
+            bytes: include_bytes!("../assets/dinos.sprites"),
         },
         AssetFile {
             name: "ground.map",
@@ -910,9 +918,16 @@ impl Game for World {
         }
         noise::draw(&self.noises, &self.tuning.noise, d);
         player::draw_spears(&self.spears, d);
-        for dino in &self.dinos {
-            dinos::draw(dino, self.row(dino.species), d);
+        // Southern dinosaurs over northern ones, as the view leans.
+        let mut order: Vec<&dinos::Dino> = self.dinos.iter().collect();
+        order.sort_by(|a, b| a.pos.y.total_cmp(&b.pos.y).then(a.id.cmp(&b.id)));
+        for dino in &order {
+            dinos::draw_shadow(dino, self.row(dino.species), self.tick, d);
         }
+        for dino in &order {
+            dinos::draw(dino, self.row(dino.species), self.tick, d);
+        }
+        nets::draw_caught(self, d);
         for dino in &self.dinos {
             dinos::draw_rings(dino, self.row(dino.species), self.tuning.show_rings, d);
         }

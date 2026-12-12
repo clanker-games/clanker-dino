@@ -281,19 +281,86 @@ fn shots() {
     shot(&world, "tyrant");
 }
 
-/// Every sprite and map of the assets on one sheet, for a person to look at.
+/// Every sprite and map of the assets on one sheet, for a person to look at:
+/// all but the dinosaurs, whose hundreds of frames would make it too big for
+/// one picture. assets/dinos.png holds those as they are.
 #[test]
 #[ignore]
 fn sheet() {
-    let assets = match engine::assets::Assets::of::<World>() {
+    let files: Vec<AssetFile<'static>> = <World as Game>::ASSETS
+        .iter()
+        .filter(|f| !f.name.starts_with("dinos."))
+        .copied()
+        .collect();
+    let assets = match engine::assets::Assets::load(&files) {
         Ok(assets) => assets,
         Err(errors) => panic!("the assets do not load:\n{errors}"),
     };
-    let sheet = engine::assets::asset_sheet(assets).expect("a sheet");
+    let sheet = engine::assets::asset_sheet(&assets).expect("a sheet");
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("out");
     std::fs::create_dir_all(&dir).expect("out/");
     sheet
         .image
         .write_png(dir.join("assets.png"), 1)
         .expect("a png");
+}
+
+/// Each kind of dinosaur on its region's pasture, close: still, walking,
+/// crouched to strike, stunned and dead, at headings round the circle.
+/// Written as `out/dinos_{species}.png`.
+#[test]
+#[ignore]
+fn dinos() {
+    use dino::dinos::{Dino, Species, State};
+    let tuning = dino::Tuning::default();
+    for (species, region) in [
+        (Species::Duckbill, 0),
+        (Species::Raptor, 0),
+        (Species::Hornface, 1),
+        (Species::Clubtail, 2),
+        (Species::Longneck, 3),
+        (Species::Tyrant, 3),
+    ] {
+        let mut carry = dino::Carry::new(&tuning);
+        carry.region = region;
+        carry.region_mut(region).found = true;
+        let mut world = World::begin(1, tuning.clone(), carry, None, "hunt");
+        let row = world.row(species).clone();
+        let center = dino::pt(world.tuning.valley.pasture);
+        let len = dino::yd(row.length);
+        let cell = vec2(
+            len * 1.25 + 12.0,
+            len.max(dino::yd(row.width) * 2.0) * 0.9 + 12.0,
+        );
+        let poses = [
+            (State::Graze, 0.0, false),
+            (State::Chase, 0.8, true),
+            (State::Flee, 2.4, true),
+            (State::Telegraph, -0.6, false),
+            (State::Stunned, 3.5, false),
+            (State::Dead, 1.9, false),
+        ];
+        world.dinos.clear();
+        for (i, (state, heading, moving)) in poses.into_iter().enumerate() {
+            let at = center
+                + vec2(
+                    (i % 3) as f32 * cell.x - cell.x,
+                    (i / 3) as f32 * cell.y - cell.y * 0.5,
+                );
+            let mut d = Dino::new(i as u32 + 1, species, at, heading, &row);
+            d.state = state;
+            d.lunge = d.facing();
+            if moving {
+                d.last = at - d.facing() * 1.5;
+            }
+            if state == State::Stunned {
+                d.spears = 2;
+            }
+            world.dinos.push(d);
+        }
+        world.player.pos = center + vec2(dino::yd(60.0), dino::yd(60.0));
+        world.tick = 13;
+        world.camera = center - vec2(320.0, 180.0);
+        shot(&world, &format!("dinos_{}", species.name()));
+    }
 }

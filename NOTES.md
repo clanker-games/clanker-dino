@@ -25,6 +25,7 @@ v0.3, dated today, and commits nothing. -->
 - Villagers who die are counted, and squads refill from the village's people when you come home. A leader dies last, and a new one takes over when they fall.
 - Upgrade the village to grow every squad, add a fourth rule, carry more spears, or grow faster.
 - Walk back onto the trail home to give up a hunt and keep what you carry.
+- The dinosaurs are pixel art now: they face 16 ways, walk, crouch and flash before they strike, slump with stars over their head when stunned, lie on their side when dead and cast shadows.
 
 ## Interface
 
