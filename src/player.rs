@@ -1,0 +1,468 @@
+//! The player: a hunter on foot with spears and a horn, played by hand
+//! (design, "The player"). They walk, sprint and dodge on stamina, thrust and
+//! throw spears at the pointer, pick spears up by walking over them, and blow
+//! the horn that the squads' rules hear. Every move makes its noise.
+//!
+//! Controls in M1 (docs/plan.md, "Defaults chosen"): arrows or WASD move,
+//! Space or Z held sprints, X dodges, the left mouse button thrusts, the right
+//! throws, and Shift blows the horn.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::dinos::{self, State};
+use crate::noise::NoiseKind;
+use crate::valley;
+use crate::{Event, World, steps, yd};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PlayerTuning {
+    pub walk: f32,
+    pub sprint: f32,
+    pub dodge_speed: f32,
+    pub dodge_time: f32,
+    pub dodge_safe: f32,
+    pub dodge_gap: f32,
+    pub stamina: f32,
+    pub sprint_cost: f32,
+    pub dodge_cost: f32,
+    pub regain: f32,
+    pub regain_after: f32,
+    pub health: u32,
+    pub hurt_safe: f32,
+    pub knock: f32,
+    pub knock_time: f32,
+    pub stride_walk: f32,
+    pub stride_sprint: f32,
+    pub noise_walk: f32,
+    pub noise_sprint: f32,
+    pub noise_dodge: f32,
+    pub spears: u32,
+    pub thrust_reach: f32,
+    pub thrust_arc: f32,
+    pub thrust_harm: u32,
+    pub thrust_gap: f32,
+    pub open_bonus: u32,
+    pub throw_range: f32,
+    pub throw_speed: f32,
+    pub throw_harm: u32,
+    pub throw_gap: f32,
+    pub noise_throw: f32,
+    pub pickup: f32,
+    pub noise_horn: f32,
+    pub horn_hold: f32,
+    pub horn_gap: f32,
+}
+
+/// The player's body radius, in pixels.
+pub const RADIUS: f32 = 3.5;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Player {
+    pub pos: Vec2,
+    /// Radians: where they aim, toward the pointer.
+    pub aim: f32,
+    pub health: u32,
+    pub down: bool,
+    pub stamina: f32,
+    /// Steps before stamina comes back.
+    pub rest: u32,
+    pub sprinting: bool,
+    /// Steps of the dodge left, its way, and the steps before the next.
+    pub dodge: u32,
+    pub dodge_way: Vec2,
+    pub dodge_wait: u32,
+    /// Steps it is safe from harm after a hit.
+    pub safe: u32,
+    pub knock: Vec2,
+    pub knock_left: u32,
+    pub spears: u32,
+    pub thrust_wait: u32,
+    pub throw_wait: u32,
+    pub horn_wait: u32,
+    /// Steps the thrust is drawn.
+    pub thrusting: u32,
+    /// Pixels walked since the last stride's noise.
+    pub stride: f32,
+}
+
+impl Player {
+    pub fn new(pos: Vec2, tuning: &PlayerTuning) -> Player {
+        Player {
+            pos,
+            aim: 0.0,
+            health: tuning.health,
+            down: false,
+            stamina: tuning.stamina,
+            rest: 0,
+            sprinting: false,
+            dodge: 0,
+            dodge_way: vec2(1.0, 0.0),
+            dodge_wait: 0,
+            safe: 0,
+            knock: Vec2::ZERO,
+            knock_left: 0,
+            spears: tuning.spears,
+            thrust_wait: 0,
+            throw_wait: 0,
+            horn_wait: 0,
+            thrusting: 0,
+            stride: 0.0,
+        }
+    }
+
+    pub fn facing(&self) -> Vec2 {
+        Vec2::from_angle(self.aim)
+    }
+
+    /// Safe from harm: in the first part of a dodge, or just hit.
+    pub fn untouchable(&self, tuning: &PlayerTuning) -> bool {
+        let dodge_steps = steps(tuning.dodge_time);
+        let safe_steps = steps(tuning.dodge_safe);
+        self.safe > 0 || (self.dodge > 0 && dodge_steps - self.dodge < safe_steps)
+    }
+}
+
+/// A spear in flight.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Flying {
+    pub pos: Vec2,
+    pub vel: Vec2,
+    /// Pixels it can still fly.
+    pub left: f32,
+}
+
+/// The spears not in the player's hands or a dinosaur.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Spears {
+    pub ground: Vec<Vec2>,
+    pub flying: Vec<Flying>,
+}
+
+fn tick_down(n: &mut u32) {
+    *n = n.saturating_sub(1);
+}
+
+/// One step of the player: aim, move, the spear, the horn.
+pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<Event>) {
+    let t = world.tuning.player.clone();
+    let p = &mut world.player;
+    if p.down {
+        return;
+    }
+    for n in [
+        &mut p.dodge_wait,
+        &mut p.safe,
+        &mut p.thrust_wait,
+        &mut p.throw_wait,
+        &mut p.horn_wait,
+        &mut p.thrusting,
+        &mut p.rest,
+    ] {
+        tick_down(n);
+    }
+    if let Some((x, y)) = input.pointer {
+        let at = world.camera + vec2(x as f32 + 0.5, y as f32 + 0.5);
+        let way = at - p.pos;
+        if way.length() > 1.0 {
+            p.aim = way.angle();
+        }
+    }
+    let wish = vec2(input.axis_x(), input.axis_y());
+    let wish = if wish.length() > 0.0 {
+        wish.normalized()
+    } else {
+        wish
+    };
+
+    // Moving: a knock, a dodge, a sprint or a walk.
+    let (delta, loud) = if p.knock_left > 0 {
+        p.knock_left -= 1;
+        (p.knock * DT, 0.0)
+    } else if p.dodge > 0 {
+        p.dodge -= 1;
+        (p.dodge_way * yd(t.dodge_speed) * DT, 0.0)
+    } else if pressed.b && p.dodge_wait == 0 && p.stamina >= t.dodge_cost {
+        let way = if wish.length() > 0.0 {
+            wish
+        } else {
+            p.facing()
+        };
+        p.dodge_way = way;
+        p.dodge = steps(t.dodge_time);
+        p.dodge_wait = steps(t.dodge_gap);
+        p.stamina -= t.dodge_cost;
+        p.rest = steps(t.regain_after);
+        events.push(Event::PlayerDodged);
+        let pos = p.pos;
+        world.noises.player(pos, t.noise_dodge, NoiseKind::Dodge);
+        (way * yd(t.dodge_speed) * DT, 0.0)
+    } else if wish.length() > 0.0 {
+        let sprint = input.a && p.stamina > 0.0;
+        p.sprinting = sprint;
+        if sprint {
+            p.stamina = (p.stamina - t.sprint_cost * DT).max(0.0);
+            p.rest = steps(t.regain_after);
+            (wish * yd(t.sprint) * DT, t.noise_sprint)
+        } else {
+            (wish * yd(t.walk) * DT, t.noise_walk)
+        }
+    } else {
+        p.sprinting = false;
+        (Vec2::ZERO, 0.0)
+    };
+    if p.rest == 0 {
+        p.stamina = (p.stamina + t.regain * DT).min(t.stamina);
+    }
+    let before = p.pos;
+    p.pos = valley::move_body(&world.tuning.valley, p.pos, delta, RADIUS);
+    if loud > 0.0 {
+        p.stride += p.pos.distance(before);
+        let stride = yd(if p.sprinting {
+            t.stride_sprint
+        } else {
+            t.stride_walk
+        } * if p.sprinting { t.sprint } else { t.walk });
+        if p.stride >= stride {
+            p.stride = 0.0;
+            let pos = p.pos;
+            world.noises.player(pos, loud, NoiseKind::Step);
+        }
+    }
+
+    // The horn.
+    if pressed.shift && world.player.horn_wait == 0 {
+        world.player.horn_wait = steps(t.horn_gap);
+        world.horn_ago = Some(0);
+        let pos = world.player.pos;
+        world.noises.player(pos, t.noise_horn, NoiseKind::Horn);
+        events.push(Event::Horn);
+    }
+
+    // The thrust, into the first dinosaur in its arc.
+    if pressed.mouse_left && world.player.thrust_wait == 0 && world.player.spears > 0 {
+        world.player.thrust_wait = steps(t.thrust_gap);
+        world.player.thrusting = 8;
+        let (pos, face) = (world.player.pos, world.player.facing());
+        let hit = world
+            .dinos
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| d.alive())
+            .filter(|(_, d)| {
+                let r = world.tuning.species.of(d.species).radius();
+                let to = d.pos - pos;
+                let dist = to.length();
+                dist <= yd(t.thrust_reach) + r
+                    && (dist < r || to.normalized().dot(face) >= trig::cos(t.thrust_arc))
+            })
+            .min_by(|a, b| a.1.pos.distance(pos).total_cmp(&b.1.pos.distance(pos)))
+            .map(|(i, _)| i);
+        events.push(Event::Thrust {
+            hit: hit.map(|i| world.dinos[i].id),
+        });
+        if let Some(i) = hit {
+            let open = world.dinos[i].state == State::Recover;
+            let harm = t.thrust_harm + if open { t.open_bonus } else { 0 };
+            let row = world.tuning.species.of(world.dinos[i].species).clone();
+            dinos::hurt(
+                &mut world.dinos[i],
+                &row,
+                harm,
+                pos,
+                &mut world.noises,
+                events,
+            );
+        }
+    }
+
+    // The throw, toward the pointer.
+    if pressed.mouse_right && world.player.throw_wait == 0 && world.player.spears > 0 {
+        world.player.throw_wait = steps(t.throw_gap);
+        world.player.spears -= 1;
+        let (pos, face) = (world.player.pos, world.player.facing());
+        world.spears.flying.push(Flying {
+            pos: pos + face * (RADIUS + 1.0),
+            vel: face * yd(t.throw_speed),
+            left: yd(t.throw_range),
+        });
+        world.noises.player(pos, t.noise_throw, NoiseKind::Throw);
+        events.push(Event::Throw);
+    }
+}
+
+/// The spears in flight fly, stick or fall; the player picks up the ones on
+/// the ground and pulls them from a dead dinosaur.
+pub fn step_spears(world: &mut World, events: &mut Vec<Event>) {
+    let t = world.tuning.player.clone();
+    let mut flying = std::mem::take(&mut world.spears.flying);
+    flying.retain_mut(|s| {
+        let step = s.vel * DT;
+        let parts = 4;
+        for _ in 0..parts {
+            s.pos += step * (1.0 / parts as f32);
+            s.left -= step.length() / parts as f32;
+            let hit = world.dinos.iter().position(|d| {
+                d.alive() && d.pos.distance(s.pos) <= world.tuning.species.of(d.species).radius()
+            });
+            if let Some(i) = hit {
+                world.dinos[i].spears += 1;
+                let open = world.dinos[i].state == State::Recover;
+                let harm = t.throw_harm + if open { t.open_bonus } else { 0 };
+                let row = world.tuning.species.of(world.dinos[i].species).clone();
+                let from = s.pos - s.vel.normalized() * yd(10.0);
+                events.push(Event::SpearStuck {
+                    dino: world.dinos[i].id,
+                });
+                dinos::hurt(
+                    &mut world.dinos[i],
+                    &row,
+                    harm,
+                    from,
+                    &mut world.noises,
+                    events,
+                );
+                return false;
+            }
+            if valley::blocked(&world.tuning.valley, s.pos, 0.5)
+                || s.left <= 0.0
+                || !world.tuning.valley.bounds().contains(s.pos)
+            {
+                let b = world.tuning.valley.bounds();
+                let at = s.pos - step * (1.0 / parts as f32);
+                let at = vec2(
+                    at.x.clamp(b.x + 1.0, b.right() - 1.0),
+                    at.y.clamp(b.y + 1.0, b.bottom() - 1.0),
+                );
+                world.spears.ground.push(at);
+                events.push(Event::SpearDropped);
+                return false;
+            }
+        }
+        true
+    });
+    world.spears.flying = flying;
+
+    if world.player.down {
+        return;
+    }
+    let pos = world.player.pos;
+    let reach = yd(t.pickup);
+    let before = world.spears.ground.len();
+    world.spears.ground.retain(|s| s.distance(pos) > reach);
+    let mut count = (before - world.spears.ground.len()) as u32;
+    for d in world
+        .dinos
+        .iter_mut()
+        .filter(|d| !d.alive() && d.spears > 0)
+    {
+        if d.pos.distance(pos) <= reach + world.tuning.species.of(d.species).radius() {
+            count += d.spears;
+            d.spears = 0;
+        }
+    }
+    if count > 0 {
+        world.player.spears += count;
+        events.push(Event::SpearPicked { count });
+    }
+}
+
+/// A dinosaur's lunge landed on the player.
+pub fn struck(world: &mut World, harm: u32, from: Vec2, events: &mut Vec<Event>) {
+    let t = &world.tuning.player;
+    let p = &mut world.player;
+    if p.down || harm == 0 || p.untouchable(t) {
+        return;
+    }
+    hurt(p, t, harm, from, events);
+}
+
+/// Harm to the player from anything, unless they are safe from it.
+pub fn hurt(p: &mut Player, t: &PlayerTuning, harm: u32, from: Vec2, events: &mut Vec<Event>) {
+    if p.down || p.safe > 0 {
+        return;
+    }
+    p.health = p.health.saturating_sub(harm);
+    p.safe = steps(t.hurt_safe);
+    let away = p.pos - from;
+    let away = if away.length() > 0.01 {
+        away.normalized()
+    } else {
+        vec2(0.0, 1.0)
+    };
+    p.knock = away * yd(t.knock) / t.knock_time.max(0.01);
+    p.knock_left = steps(t.knock_time);
+    p.dodge = 0;
+    events.push(Event::PlayerHurt {
+        harm,
+        health: p.health,
+    });
+    if p.health == 0 {
+        p.down = true;
+    }
+}
+
+pub fn draw_spears(spears: &Spears, d: &mut DrawList) {
+    let color = Color::hex(0xd8c8a0);
+    for (i, s) in spears.ground.iter().enumerate() {
+        d.stroke(&[*s + vec2(-3.0, 2.0), *s + vec2(3.0, -2.0)], 1.5, color)
+            .tag("ground_spear", i as u32);
+    }
+    for (i, s) in spears.flying.iter().enumerate() {
+        let back = s.vel.normalized() * 6.0;
+        d.stroke(&[s.pos - back, s.pos], 1.5, color)
+            .tag("flying_spear", i as u32);
+    }
+}
+
+/// The player: shadow, body, the spear in hand along the aim, and a flash
+/// while hurt.
+pub fn draw(world: &World, d: &mut DrawList) {
+    let p = &world.player;
+    let face = p.facing();
+    d.ellipse(
+        p.pos + vec2(1.0, 2.0),
+        3.5,
+        2.0,
+        Color::hex(0x101810).with_alpha(90),
+    )
+    .tag("player", 0);
+    if p.down {
+        d.ellipse(p.pos, 4.0, 2.5, Color::hex(0x8a5a40))
+            .tag("player", 0);
+        return;
+    }
+    let flash = p.safe > 0 && (p.safe / 4).is_multiple_of(2);
+    let body = if flash {
+        Color::hex(0xf0e0d0)
+    } else {
+        Color::hex(0xc8885a)
+    };
+    d.circle(p.pos, RADIUS + 1.0, Color::hex(0x2a1a10))
+        .tag("player", 0);
+    d.circle(p.pos, RADIUS, body).tag("player", 0);
+    d.circle(p.pos + face * 1.2, 1.6, Color::hex(0x3a2a1a))
+        .tag("player", 0);
+    if p.spears > 0 {
+        let reach = if p.thrusting > 0 {
+            yd(world.tuning.player.thrust_reach)
+        } else {
+            5.0
+        };
+        let side = face.perpendicular() * 2.0;
+        d.stroke(
+            &[p.pos + side - face * 3.0, p.pos + side + face * reach],
+            1.5,
+            Color::hex(0xd8c8a0),
+        )
+        .tag("held_spear", 0);
+    }
+    // The aim, a short mark toward the pointer.
+    d.stroke(
+        &[p.pos + face * 8.0, p.pos + face * 11.0],
+        1.0,
+        Color::hex(0xf2efe0).with_alpha(120),
+    )
+    .tag("aim", 0);
+}

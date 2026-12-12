@@ -1,10 +1,63 @@
-//! The game. It is empty so far: the world clears the canvas.
+//! Clanker Dino: a primitive dinosaur hunt, planned before and fought by hand
+//! (docs/design.md). M1 is one hunt in one valley: the player with spears and a
+//! horn, a duckbill herd, a raptor, boulders over a ravine and one squad of two
+//! with two rules (docs/plan.md).
 //!
-//! Its tuning is `tuning.toml`, its asset files go in `assets/`, and its tests are
-//! in `tests/`. `cargo sim` runs it headless; `cargo play` opens its window.
+//! The world is in pixels, 4 to a yard; `tuning.toml` is in yards and seconds,
+//! and `yd` and `steps` turn them into the world's units. Each system is a
+//! module, listed in AGENTS.md; this file holds the world, its phases and the
+//! order of a step.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
+
+pub mod boulders;
+pub mod camera;
+pub mod dinos;
+pub mod hud;
+pub mod noise;
+pub mod plan;
+pub mod player;
+pub mod scenarios;
+pub mod squads;
+pub mod valley;
+
+use boulders::{Boulders, BouldersTuning};
+use camera::CameraTuning;
+use dinos::{Dino, Species, SpeciesTable};
+use noise::{NoiseKind, NoiseTuning, Noises};
+use plan::Plan;
+use player::{Player, PlayerTuning, Spears};
+use squads::{Squad, SquadsTuning};
+use valley::ValleyTuning;
+
+/// Pixels a yard.
+pub const YARD: f32 = 4.0;
+
+/// Yards as pixels.
+pub fn yd(yards: f32) -> f32 {
+    yards * YARD
+}
+
+/// Seconds as a count of steps, at least one for any time above zero.
+pub fn steps(seconds: f32) -> u32 {
+    let n = (seconds * 60.0).round();
+    if n < 1.0 && seconds > 0.0 {
+        1
+    } else {
+        n.max(0.0) as u32
+    }
+}
+
+/// A point in yards, as pixels.
+pub fn pt(at: [f32; 2]) -> Vec2 {
+    vec2(yd(at[0]), yd(at[1]))
+}
+
+/// A rect in yards, x, y, w, h, as pixels.
+pub fn rect_of(r: [f32; 4]) -> Rect {
+    Rect::new(yd(r[0]), yd(r[1]), yd(r[2]), yd(r[3]))
+}
 
 /// The numbers a person tunes while watching.
 ///
@@ -14,6 +67,17 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub struct Tuning {
     pub bg_color: Color,
+    /// `plan`, or a scenario of `scenarios.rs`.
+    pub start: String,
+    pub show_rings: bool,
+    pub player: PlayerTuning,
+    pub noise: NoiseTuning,
+    pub camera: CameraTuning,
+    pub valley: ValleyTuning,
+    pub boulders: BouldersTuning,
+    pub squads: SquadsTuning,
+    pub hunt: HuntTuning,
+    pub species: SpeciesTable,
 }
 
 impl Default for Tuning {
@@ -27,25 +91,363 @@ impl Default for Tuning {
     }
 }
 
-/// A fact the game emits during a step. None yet.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HuntTuning {
+    pub herd: u32,
+    pub rout_time: f32,
+    pub won_time: f32,
+    pub heal: f32,
+    pub wary: f32,
+    pub wary_most: f32,
+}
+
+/// Where the game is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Phase {
+    /// The plan screen: where the squad stands and its two rules.
+    Plan,
+    Hunt,
+    /// The raptor is dead: a moment, then the hunt is won.
+    Won,
+    /// The player is down: the squads run home, then the hunt is lost.
+    Rout,
+    /// The hunt is over; `start` goes back to the plan screen.
+    Over,
+}
+
+/// What lasts from one hunt to the next in M1: the raptor's wounds and the
+/// spears in it, and the tally (design, "Hunts that cost").
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Carry {
+    /// The raptor's health when the last hunt ended, if it lived through one.
+    pub raptor_health: Option<u32>,
+    pub raptor_spears: u32,
+    /// Hunts the raptor was hurt in and lived.
+    pub raptor_scars: u32,
+    pub hunts: u32,
+    pub won: u32,
+    pub lost: u32,
+}
+
+/// A fact the game emits during a step.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum Event {}
+pub enum Event {
+    HuntStarted {
+        hunt: u32,
+    },
+    HuntWon,
+    HuntLost,
+    DinoState {
+        dino: u32,
+        state: dinos::State,
+    },
+    DinoHurt {
+        dino: u32,
+        harm: u32,
+        health: u32,
+    },
+    DinoKilled {
+        dino: u32,
+        species: Species,
+    },
+    Thrust {
+        hit: Option<u32>,
+    },
+    Throw,
+    SpearStuck {
+        dino: u32,
+    },
+    SpearDropped,
+    SpearPicked {
+        count: u32,
+    },
+    Horn,
+    PlayerHurt {
+        harm: u32,
+        health: u32,
+    },
+    PlayerDodged,
+    PlayerDown,
+    RuleFired {
+        squad: u32,
+        rule: usize,
+        then: squads::Then,
+    },
+    TrapSprung {
+        squad: u32,
+    },
+    BouldersLanded {
+        dinos: u32,
+        player: bool,
+        members: u32,
+    },
+    MemberKilled {
+        squad: u32,
+        member: u32,
+    },
+    SquadHome {
+        squad: u32,
+    },
+}
 
 /// The whole state of the game.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct World {
     pub rng: Rng,
     pub tuning: Tuning,
+    pub tick: u32,
+    pub phase: Phase,
+    /// Steps since the phase began.
+    pub phase_time: u32,
+    pub plan: Plan,
+    pub player: Player,
+    pub spears: Spears,
+    pub dinos: Vec<Dino>,
+    pub squads: Vec<Squad>,
+    pub boulders: Boulders,
+    pub noises: Noises,
+    /// The view's top-left, and the same in whole pixels.
+    pub view: Vec2,
+    pub camera: Vec2,
+    pub ids: Ids,
+    pub carry: Carry,
+    /// Steps since the horn last sounded, or None.
+    pub horn_ago: Option<u32>,
+    /// Spears in the hunt: carried, on the ground, flying and stuck. The
+    /// per-step check holds the count.
+    pub spears_total: u32,
+    pub prev_input: Input,
+}
+
+impl World {
+    /// A world at `start`, a scenario of `scenarios.rs`, with what earlier
+    /// hunts left.
+    pub fn begin(
+        seed: u64,
+        tuning: Tuning,
+        carry: Carry,
+        plan: Option<Plan>,
+        start: &str,
+    ) -> World {
+        let plan = plan.unwrap_or_else(|| Plan::new(&tuning.squads));
+        let player = Player::new(pt(tuning.valley.start), &tuning.player);
+        let mut world = World {
+            rng: Rng::new(seed),
+            tick: 0,
+            phase: Phase::Plan,
+            phase_time: 0,
+            plan,
+            player,
+            spears: Spears::default(),
+            dinos: Vec::new(),
+            squads: Vec::new(),
+            boulders: Boulders::new(),
+            noises: Noises::default(),
+            view: Vec2::ZERO,
+            camera: Vec2::ZERO,
+            ids: Ids::new(),
+            carry,
+            horn_ago: None,
+            spears_total: 0,
+            prev_input: Input::NONE,
+            tuning,
+        };
+        scenarios::setup(&mut world, start);
+        world.count_spears();
+        camera::snap(&mut world);
+        world
+    }
+
+    /// Starts a hunt from the plan: the valley as `hunt` sets it, with the
+    /// plan's squad and what the last hunt left in the raptor.
+    pub fn start_hunt(&mut self, events: &mut Vec<Event>) {
+        let seed = u64::from(self.rng.u32()) | (u64::from(self.rng.u32()) << 32);
+        let carry = self.carry.clone();
+        let plan = self.plan.clone();
+        let tuning = self.tuning.clone();
+        let prev = self.prev_input;
+        *self = World::begin(seed, tuning, carry, Some(plan), "hunt");
+        self.prev_input = prev;
+        self.carry.hunts += 1;
+        events.push(Event::HuntStarted {
+            hunt: self.carry.hunts,
+        });
+    }
+
+    /// Recounts the spears in the hunt, after a scenario places them.
+    pub fn count_spears(&mut self) {
+        self.spears_total = self.spears_in_hunt();
+    }
+
+    pub fn spears_in_hunt(&self) -> u32 {
+        self.player.spears
+            + self.spears.ground.len() as u32
+            + self.spears.flying.len() as u32
+            + self.dinos.iter().map(|d| d.spears).sum::<u32>()
+    }
+
+    pub fn row(&self, species: Species) -> &dinos::SpeciesTuning {
+        self.tuning.species.of(species)
+    }
+
+    /// The living predators' places.
+    pub fn predators(&self) -> Vec<Vec2> {
+        self.dinos
+            .iter()
+            .filter(|d| d.alive() && self.row(d.species).predator)
+            .map(|d| d.pos)
+            .collect()
+    }
+
+    /// The raptor of M1: the first predator, if there is one.
+    pub fn raptor(&self) -> Option<&Dino> {
+        self.dinos.iter().find(|d| self.row(d.species).predator)
+    }
+
+    pub fn horn_holds(&self) -> bool {
+        self.horn_ago
+            .is_some_and(|ago| ago < steps(self.tuning.player.horn_hold))
+    }
+
+    fn step_hunt(&mut self, input: &Input, pressed: &Input, events: &mut Vec<Event>) {
+        if let Some(ago) = self.horn_ago.as_mut() {
+            *ago += 1;
+        }
+        let live = self.phase == Phase::Hunt || self.phase == Phase::Won;
+        if live {
+            player::step(self, input, pressed, events);
+        }
+        squads::step(self, events);
+        boulders::step(self, events);
+        self.step_dinos(events);
+        player::step_spears(self, events);
+        camera::follow(self, input);
+    }
+
+    fn step_dinos(&mut self, events: &mut Vec<Event>) {
+        let members: Vec<(u32, Vec2)> = self
+            .squads
+            .iter()
+            .flat_map(|s| s.members.iter())
+            .filter(|m| m.alive && m.on_field)
+            .map(|m| (m.id, m.pos))
+            .collect();
+        let player = (!self.player.down).then_some(self.player.pos);
+        let mut strikes = Vec::new();
+        let first = events.len();
+        for i in 0..self.dinos.len() {
+            let roll = self.rng.f32();
+            let species = self.dinos[i].species;
+            let row = self.tuning.species.of(species).clone();
+            let ctx = dinos::Ctx {
+                player,
+                members: &members,
+                noises: &self.noises,
+                noise: &self.tuning.noise,
+                valley: &self.tuning.valley,
+                rng_roll: roll,
+            };
+            if let Some(strike) = dinos::step(&mut self.dinos[i], &row, &ctx, events) {
+                strikes.push(strike);
+            }
+        }
+        // A herbivore that takes flight sets its herd off: the stampede.
+        let fled: Vec<u32> = events[first..]
+            .iter()
+            .filter_map(|e| match e {
+                Event::DinoState {
+                    dino,
+                    state: dinos::State::Flee,
+                } => Some(*dino),
+                _ => None,
+            })
+            .collect();
+        for id in fled {
+            if let Some(d) = self.dinos.iter().find(|d| d.id == id)
+                && !self.row(d.species).predator
+            {
+                let pos = d.pos;
+                self.noises.dino(id, pos, 25.0, NoiseKind::Stampede);
+            }
+        }
+        for strike in strikes {
+            match strike.target {
+                dinos::Target::Player => player::struck(self, strike.harm, strike.from, events),
+                dinos::Target::Member(id) => squads::kill_member(self, id, events),
+            }
+        }
+    }
+
+    fn step_ending(&mut self, events: &mut Vec<Event>) {
+        match self.phase {
+            Phase::Hunt => {
+                if self.player.down {
+                    self.set_phase(Phase::Rout);
+                    squads::rout(self);
+                    events.push(Event::PlayerDown);
+                } else if self.raptor().is_some_and(|r| !r.alive()) {
+                    self.set_phase(Phase::Won);
+                }
+            }
+            Phase::Won if self.phase_time >= steps(self.tuning.hunt.won_time) => {
+                self.end_hunt(true, events);
+            }
+            Phase::Rout if self.phase_time >= steps(self.tuning.hunt.rout_time) => {
+                self.end_hunt(false, events);
+            }
+            _ => {}
+        }
+    }
+
+    fn set_phase(&mut self, phase: Phase) {
+        self.phase = phase;
+        self.phase_time = 0;
+    }
+
+    /// The hunt is over: the tally, and what the raptor keeps.
+    fn end_hunt(&mut self, won: bool, events: &mut Vec<Event>) {
+        self.set_phase(Phase::Over);
+        if won {
+            self.carry.won += 1;
+            self.carry.raptor_health = None;
+            self.carry.raptor_spears = 0;
+            self.carry.raptor_scars = 0;
+            events.push(Event::HuntWon);
+        } else {
+            self.carry.lost += 1;
+            events.push(Event::HuntLost);
+        }
+        let carried = self
+            .raptor()
+            .filter(|r| r.alive())
+            .map(|r| (r.health, r.max_health, r.spears));
+        if let Some((health, max, spears)) = carried {
+            if health < max {
+                self.carry.raptor_scars += 1;
+            }
+            self.carry.raptor_health = Some(health);
+            self.carry.raptor_spears = spears;
+        }
+    }
 }
 
 impl Game for World {
     const NAME: &'static str = "dino";
     const TITLE: &'static str = "Clanker Dino";
+    /// 640×360 at 4 pixels a yard, the view 160 by 90 yards (design, "On
+    /// Clanker Engine").
+    const CANVAS_SIZE: (u32, u32) = (640, 360);
+    /// The mouse aims, thrusts and throws.
+    const POINTER: bool = true;
+    /// Shift blows the horn.
+    const KEYS: bool = true;
 
     /// Every file in `assets/`, by its path from that folder,
     /// embedded with `include_bytes!`. A test fails on a file there that this list
-    /// leaves out. None yet.
+    /// leaves out. None yet: the art is drawn.
     const ASSETS: &'static [AssetFile<'static>] = &[];
 
     type Tuning = Tuning;
@@ -53,16 +455,55 @@ impl Game for World {
     type Frame = DrawList;
 
     fn new(seed: u64, tuning: Tuning) -> Self {
-        World {
-            rng: Rng::new(seed),
-            tuning,
-        }
+        let start = tuning.start.clone();
+        World::begin(seed, tuning, Carry::default(), None, &start)
     }
 
-    fn step(&mut self, _input: &Input, _events: &mut Vec<Event>) {}
+    fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
+        let pressed = input.newly_pressed(&self.prev_input);
+        self.tick += 1;
+        self.phase_time += 1;
+        self.noises.begin_step(&self.tuning.noise);
+        match self.phase {
+            Phase::Plan => {
+                if plan::step(self, &pressed) {
+                    self.start_hunt(events);
+                }
+            }
+            Phase::Over => {
+                if pressed.start || pressed.a {
+                    self.set_phase(Phase::Plan);
+                }
+            }
+            _ => {
+                self.step_hunt(input, &pressed, events);
+                self.step_ending(events);
+            }
+        }
+        self.prev_input = *input;
+    }
 
     fn draw(&self, d: &mut DrawList) {
         d.clear(self.tuning.bg_color);
+        if self.phase == Phase::Plan {
+            plan::draw(self, d);
+            return;
+        }
+        d.camera(self.camera);
+        valley::draw(&self.tuning.valley, d);
+        boulders::draw(self, d);
+        noise::draw(&self.noises, &self.tuning.noise, d);
+        player::draw_spears(&self.spears, d);
+        for dino in &self.dinos {
+            dinos::draw(dino, self.row(dino.species), d);
+        }
+        for dino in &self.dinos {
+            dinos::draw_rings(dino, self.row(dino.species), self.tuning.show_rings, d);
+        }
+        squads::draw(self, d);
+        player::draw(self, d);
+        d.camera(Vec2::ZERO);
+        hud::draw(self, d);
     }
 
     fn set_tuning(&mut self, tuning: Tuning) {
@@ -70,6 +511,63 @@ impl Game for World {
     }
 
     fn check_invariants(&self) -> Result<(), String> {
+        let bounds = self.tuning.valley.bounds();
+        let inside = |p: Vec2| {
+            p.x.is_finite()
+                && p.y.is_finite()
+                && p.x >= bounds.x - 0.01
+                && p.y >= bounds.y - 0.01
+                && p.x <= bounds.right() + 0.01
+                && p.y <= bounds.bottom() + 0.01
+        };
+        if !inside(self.player.pos) {
+            return Err(format!(
+                "the player is out of the valley at {:?}",
+                self.player.pos
+            ));
+        }
+        for dino in &self.dinos {
+            if !inside(dino.pos) {
+                return Err(format!(
+                    "dino {} is out of the valley at {:?}",
+                    dino.id, dino.pos
+                ));
+            }
+            if dino.health > dino.max_health {
+                return Err(format!("dino {} has more health than its most", dino.id));
+            }
+            if (dino.health == 0) != (dino.state == dinos::State::Dead) {
+                return Err(format!(
+                    "dino {} is {:?} with {} health",
+                    dino.id, dino.state, dino.health
+                ));
+            }
+            if dino.state == dinos::State::Lunge && !dino.telegraphed {
+                return Err(format!("dino {} lunged without its telegraph", dino.id));
+            }
+        }
+        if self.player.health > self.tuning.player.health {
+            return Err("the player has more health than their most".to_string());
+        }
+        if self.player.down != (self.player.health == 0) {
+            return Err(
+                "the player is down without being out of health, or up without any".to_string(),
+            );
+        }
+        let spears = self.spears_in_hunt();
+        if spears != self.spears_total {
+            return Err(format!(
+                "{spears} spears in the hunt, but it began with {}",
+                self.spears_total
+            ));
+        }
+        for squad in &self.squads {
+            for m in &squad.members {
+                if !inside(m.pos) {
+                    return Err(format!("member {} is out of the valley", m.id));
+                }
+            }
+        }
         Ok(())
     }
 }

@@ -11,13 +11,15 @@ A top-down dinosaur hunting game with primitive gear on Clanker Engine, a 2D eng
 
 ## The project
 
-- The canvas is 320×180. The window scales it ×4, and screenshots ×2 unless `--scale` says otherwise.
+- The canvas is 640×360, at 4 pixels a yard. The window scales it ×2, and screenshots ×1 unless `--scale` says otherwise.
 - The origin is top-left, +x is right, +y is down. Units are pixels and seconds.
 - The game steps at a fixed 60 Hz. Frame 0 is the state after `new`, frame N the state after N steps.
-- `src/lib.rs` is the game, a `World` that implements the engine's `Game`, whose `NAME` is `dino` and `TITLE` `Clanker Dino`. `tuning.toml` holds its tuning, `bg_color = "#202838"`, the clear color. Asset files go in `assets/`, which does not exist yet.
+- `src/lib.rs` is the game, a `World` that implements the engine's `Game`, whose `NAME` is `dino` and `TITLE` `Clanker Dino`: the phases, the order of a step and the per-step check. `tuning.toml` holds every number, in yards and seconds; `yd` and `steps` turn them into pixels and steps. Asset files go in `assets/`, which is empty: the art is drawn.
+- One module per system: `plan.rs` (the plan screen), `player.rs`, `dinos.rs` (every species, one state machine), `noise.rs`, `squads.rs` (rules and members), `boulders.rs` (the trap), `valley.rs` (the region), `camera.rs`, `hud.rs` and `scenarios.rs` (where a world starts, by `start` in the tuning).
 - The buttons are `left`, `right`, `up`, `down`, `a`, `b` and `start`. In the window: arrows or WASD, Space or Z for `a`, X for `b`, Enter for `start`. Game code reads `Input`, never keys.
 - The mouse is read only by a game that sets `Game::POINTER`: then `Input` has the left, right and middle buttons and the pointer in canvas pixels, and scripts write it as `mouse_left@120,40`. The guide has the rest.
-- `tests/dependencies.rs` checks the dependencies, and `tests/world.rs` the assets folder and the cleared canvas.
+- The game sets `POINTER` and `KEYS`. In the hunt: WASD moves, Space (`a`) held sprints, X (`b`) dodges, Shift blows the horn, the left button thrusts and the right throws at the pointer. On the plan screen the arrows pick and change, Enter (`start`) begins.
+- `tests/dependencies.rs` checks the dependencies; `tests/world.rs` the whole game (scenarios, determinism, restore, fuzzing); `tests/trap.rs` the rules and the boulders; `tests/dinos.rs` the dinosaurs; `tests/hunt.rs` whole hunts; `tests/common/mod.rs` is what they share. `tests/shots.rs` is ignored by default and writes pictures to `out/`.
 - `Cargo.toml` pins the engine's commit in `[workspace.metadata.engine] rev`, and `.github/workflows/ship.yml` builds the game on GitHub for Windows, Linux and the browser from it.
 - `NOTES.md` is what changed for the players, which each release carries and the launcher and the games page show: a draft under `# Next`, then each release's notes, newest first. The guide's "Release notes" has its shape.
 
