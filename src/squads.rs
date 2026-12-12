@@ -26,6 +26,10 @@ fn kind_near() -> f32 {
     20.0
 }
 
+fn three() -> usize {
+    3
+}
+
 /// What a rule waits for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
@@ -212,6 +216,10 @@ pub struct SquadsTuning {
     pub shout_gap: f32,
     pub bait_eat: f32,
     pub show_rule: f32,
+    /// Squads of the roster the village fields at the start (M7); the camps
+    /// upgrade fields more, up to the whole roster.
+    #[serde(default = "three")]
+    pub fielded: usize,
     pub roster: Vec<Roster>,
 }
 

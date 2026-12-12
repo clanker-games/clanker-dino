@@ -152,7 +152,7 @@ fn shots() {
     world.carry.stock.wood = 4;
     world.carry.stock.stone = 2;
     world.phase = dino::Phase::Plan;
-    world.plan.tab = world.plan.squads.len() + 1;
+    world.plan.tab = world.plan.fielded + 1;
     world.plan.row = 1;
     shot(&world, "longhouse");
     // M5: the home tab with the objectives and the region to set out for,
@@ -162,7 +162,7 @@ fn shots() {
     world.carry.region_mut(1).found = true;
     dino::regions::pick(&mut world, 1);
     world.phase = dino::Phase::Plan;
-    world.plan.tab = world.plan.squads.len() + 1;
+    world.plan.tab = world.plan.fielded + 1;
     world.plan.row = world.plan.region_row();
     shot(&world, "regions");
     world.plan.tab = 0;
@@ -230,4 +230,53 @@ fn shots() {
     world.player.pos = middle + vec2(dino::yd(14.0), dino::yd(6.0));
     common::hold(&mut world, Input::NONE, 20);
     shot(&world, "pit");
+    // M7: six squads on the plan and in the hunt, the Home tab with the new
+    // upgrades, and the Old basin with its tyrant and longnecks.
+    let mut carry = dino::Carry::new(&tuning);
+    let camp = tuning
+        .village
+        .upgrades
+        .iter()
+        .position(|u| u.effect == dino::village::Effect::Squads)
+        .unwrap();
+    carry.upgrades[camp] = 3;
+    carry.population = 12;
+    let last = tuning.regions.len() - 1;
+    for n in 0..=last {
+        carry.region_mut(n).found = true;
+    }
+    for n in 0..last {
+        carry.region_mut(n).done = true;
+    }
+    let mut world = World::begin(1, tuning.clone(), carry, None, "village");
+    dino::village::fill(&mut world.carry, &tuning);
+    world.phase = dino::Phase::Plan;
+    world.plan.tab = 4;
+    shot(&world, "plan_six");
+    world.plan.tab = world.plan.fielded + 1;
+    world.plan.row = 1;
+    shot(&world, "home_m7");
+    world.carry.region = last;
+    world.tuning.enter(last);
+    world.start_hunt(&mut Vec::new());
+    world.player.pos = dino::pt([150.0, 68.0]);
+    common::hold(&mut world, Input::NONE, 30);
+    shot(&world, "basin");
+    world.player.pos = dino::pt([60.0, 100.0]);
+    common::hold(&mut world, Input::NONE, 30);
+    shot(&world, "longnecks");
+    let mut world = World::begin(2, tuning.clone(), world.carry.clone(), None, "hunt");
+    let ty = world
+        .dinos
+        .iter()
+        .position(|d| d.species == dino::dinos::Species::Tyrant)
+        .unwrap();
+    world.player.pos = world.dinos[ty].pos + vec2(dino::yd(-9.0), 0.0);
+    for _ in 0..60 * 3 {
+        common::step(&mut world, Input::NONE);
+        if world.dinos[ty].state == dino::dinos::State::Telegraph {
+            break;
+        }
+    }
+    shot(&world, "tyrant");
 }

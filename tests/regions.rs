@@ -123,7 +123,7 @@ fn every_region_has_ground_a_hunt_can_use() {
                 // A pit needs no one to spring it; it only needs ground.
                 let zone = rect_of(trap.zone);
                 assert!(
-                    v.floors().any(|f| f.contains_rect(zone)),
+                    v.bounds().contains_rect(zone) && !v.rocks().any(|r| r.overlaps(zone)),
                     "{name}: the {} is not on open ground",
                     trap.name
                 );
@@ -161,8 +161,8 @@ fn entering_a_region_and_coming_back_restores_the_first() {
 #[test]
 fn each_region_hunts_on_its_own_ground_with_a_hardier_raptor() {
     let base = Tuning::default();
-    let row = base.species.raptor.health as f32;
     for r in 0..base.regions.len() {
+        let row = base.species.of(base.hunter(r)).health as f32;
         let mut world = hunt_in(r);
         let mut t = base.clone();
         t.enter(r);
@@ -251,9 +251,9 @@ fn walking_the_trail_on_reaches_the_next_region_and_the_board_can_set_out_for_it
 
 #[test]
 fn the_trail_on_is_shut_in_the_last_region() {
-    let world = hunt_in(2);
-    let mut world = world;
-    world.carry.region_mut(2).done = true;
+    let last = Tuning::default().regions.len() - 1;
+    let mut world = hunt_in(last);
+    world.carry.region_mut(last).done = true;
     assert_eq!(regions::onward(&world), None);
 }
 
@@ -312,8 +312,9 @@ fn the_squads_reach_their_traps_from_their_spots_in_each_region() {
     let base = Tuning::default();
     for r in 0..base.regions.len() {
         let world = hunt_in(r);
+        // As big as a squad gets: the Old basin's rockslide takes four.
         let reached = world.tuning.squads.spots.iter().any(|s| {
-            traps::for_squad(&world, pt(s.at), yd(world.tuning.squads.trap_range), 3).is_some()
+            traps::for_squad(&world, pt(s.at), yd(world.tuning.squads.trap_range), 6).is_some()
         });
         assert!(reached, "region {r}");
     }

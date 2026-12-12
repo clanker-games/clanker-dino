@@ -32,14 +32,20 @@ pub enum Species {
     Hornface,
     /// A low armored grazer that swings its clubbed tail (M6).
     Clubtail,
+    /// The biggest grazer, with a long neck, that stamps all round it (M7).
+    Longneck,
+    /// The biggest predator, slow to turn, that bites (M7).
+    Tyrant,
 }
 
 impl Species {
-    pub const ALL: [Species; 4] = [
+    pub const ALL: [Species; 6] = [
         Species::Duckbill,
         Species::Raptor,
         Species::Hornface,
         Species::Clubtail,
+        Species::Longneck,
+        Species::Tyrant,
     ];
 
     pub fn name(self) -> &'static str {
@@ -48,6 +54,8 @@ impl Species {
             Species::Raptor => "raptor",
             Species::Hornface => "hornface",
             Species::Clubtail => "clubtail",
+            Species::Longneck => "longneck",
+            Species::Tyrant => "tyrant",
         }
     }
 
@@ -115,6 +123,8 @@ pub struct SpeciesTable {
     pub raptor: SpeciesTuning,
     pub hornface: SpeciesTuning,
     pub clubtail: SpeciesTuning,
+    pub longneck: SpeciesTuning,
+    pub tyrant: SpeciesTuning,
 }
 
 impl SpeciesTable {
@@ -124,6 +134,8 @@ impl SpeciesTable {
             Species::Raptor => &self.raptor,
             Species::Hornface => &self.hornface,
             Species::Clubtail => &self.clubtail,
+            Species::Longneck => &self.longneck,
+            Species::Tyrant => &self.tyrant,
         }
     }
 }
@@ -834,6 +846,8 @@ fn colors(species: Species) -> (Color, Color) {
         Species::Raptor => (Color::hex(0x7a4a32), Color::hex(0xc28a5a)),
         Species::Hornface => (Color::hex(0x6a6a4a), Color::hex(0x9a9a72)),
         Species::Clubtail => (Color::hex(0x5a5a62), Color::hex(0x8a8a90)),
+        Species::Longneck => (Color::hex(0x5a6a5a), Color::hex(0x8aa08a)),
+        Species::Tyrant => (Color::hex(0x5a3a2a), Color::hex(0x9a6a4a)),
     }
 }
 
@@ -908,9 +922,44 @@ pub fn draw(dino: &Dino, row: &SpeciesTuning, d: &mut DrawList) {
         light.with_alpha(110),
     )
     .tag("dino", id);
-    let head = dino.pos + f * len * 0.45;
-    d.ellipse(head, wid * 0.55, wid * 0.55, tone)
+    let head = if dino.species == Species::Longneck {
+        // The neck reaches far ahead of the body, and the head is small.
+        let head = dino.pos + f * len * 0.85;
+        d.stroke(&[dino.pos + f * len * 0.3, head], wid * 0.22, tone)
+            .tag("dino", id);
+        d.ellipse(head, wid * 0.32, wid * 0.32, tone)
+            .tag("dino", id);
+        d.ellipse(head + f * wid * 0.12, wid * 0.14, wid * 0.14, light)
+            .tag("dino", id);
+        head
+    } else {
+        let head = dino.pos + f * len * 0.45;
+        let size = if dino.species == Species::Tyrant {
+            0.75
+        } else {
+            0.55
+        };
+        d.ellipse(head, wid * size, wid * size, tone)
+            .tag("dino", id);
+        head
+    };
+    if dino.species == Species::Tyrant {
+        // The jaw's line, and the small arms.
+        d.stroke(
+            &[
+                head + side * wid * 0.4,
+                head + f * wid * 0.7,
+                head - side * wid * 0.4,
+            ],
+            1.5,
+            Color::hex(0xe8e0c8),
+        )
         .tag("dino", id);
+        for s in [-1.0, 1.0] {
+            let root = dino.pos + f * len * 0.25 + side * (s * wid * 0.45);
+            d.line(root, root + f * wid * 0.35, tone).tag("dino", id);
+        }
+    }
     if dino.species == Species::Hornface {
         // The frill behind the head and the horns over it.
         d.polygon(
@@ -936,7 +985,7 @@ pub fn draw(dino: &Dino, row: &SpeciesTuning, d: &mut DrawList) {
     if dino.species == Species::Duckbill {
         d.ellipse(head + f * wid * 0.45, wid * 0.3, wid * 0.3, light)
             .tag("dino", id);
-    } else if dino.alive() && dino.species == Species::Raptor {
+    } else if dino.alive() && row.predator {
         d.ellipse(
             head + f * wid * 0.15 + side * wid * 0.18,
             1.0,

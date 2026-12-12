@@ -48,6 +48,10 @@ pub enum Effect {
     Rack,
     /// The population grows by `by` more each hunt.
     Growth,
+    /// The village fields `by` more squads (M7).
+    Squads,
+    /// `by` more teams of gatherers work while the hunt is out (M7).
+    Gather,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -80,7 +84,17 @@ pub struct VillageTuning {
     pub growth: u32,
     /// Names for new leaders, in turn.
     pub names: Vec<String>,
+    /// What one team of gatherers brings in while a hunt is out (M7), and
+    /// the people at home a team takes.
+    #[serde(default)]
+    pub gather: Stock,
+    #[serde(default = "two")]
+    pub gatherers: u32,
     pub upgrades: Vec<Upgrade>,
+}
+
+fn two() -> u32 {
+    2
 }
 
 /// A squad as the village keeps it between hunts.
@@ -113,6 +127,26 @@ pub fn bonus(carry: &Carry, tuning: &Tuning, effect: Effect) -> u32 {
         .filter(|(_, u)| u.effect == effect)
         .map(|(i, u)| carry.upgrades.get(i).copied().unwrap_or(0) * u.by)
         .sum()
+}
+
+/// The squads the village fields now: the first this many of the roster.
+pub fn fielded(carry: &Carry, tuning: &Tuning) -> usize {
+    (tuning.squads.fielded + bonus(carry, tuning, Effect::Squads) as usize)
+        .min(tuning.squads.roster.len())
+}
+
+/// What the village gathered while the hunt was out: a team's `gather` for
+/// each team the upgrades allow and the people at home can make up.
+pub fn gather(carry: &mut Carry, tuning: &Tuning) -> Stock {
+    let teams = bonus(carry, tuning, Effect::Gather);
+    let people = tuning.village.gatherers.max(1);
+    let working = teams.min(carry.population / people);
+    let mut got = Stock::default();
+    for _ in 0..working {
+        got.add(&tuning.village.gather);
+    }
+    carry.stock.add(&got);
+    got
 }
 
 /// The most members squad `n` holds now.
@@ -178,6 +212,11 @@ pub fn upgrade(world: &mut World, n: usize, events: &mut Vec<Event>) -> bool {
     if up.effect == Effect::Rack {
         world.carry.loadout.spears += up.by;
     }
+    if up.effect == Effect::Squads {
+        // The new squad's leader and members come from the people at home.
+        world.plan.fielded = fielded(&world.carry, &world.tuning);
+        fill(&mut world.carry, &world.tuning);
+    }
     events.push(Event::Upgraded {
         upgrade: n as u32,
         level: level + 1,
@@ -220,8 +259,13 @@ pub fn count_dead(world: &mut World, events: &mut Vec<Event>) {
 /// size.
 pub fn refill(carry: &mut Carry, tuning: &Tuning) -> u32 {
     carry.population += tuning.village.growth + bonus(carry, tuning, Effect::Growth);
+    fill(carry, tuning)
+}
+
+/// Each squad the village fields takes on people from home up to its size.
+pub fn fill(carry: &mut Carry, tuning: &Tuning) -> u32 {
     let mut took = 0;
-    for n in 0..carry.crews.len() {
+    for n in 0..fielded(carry, tuning).min(carry.crews.len()) {
         let want = size(carry, tuning, n).saturating_sub(carry.crews[n].members);
         let take = want.min(carry.population);
         carry.population -= take;
@@ -301,7 +345,7 @@ pub enum Step {
 
 /// The tab of the plan screen a station opens.
 pub fn tab_of(world: &World, station: usize) -> usize {
-    let squads = world.plan.squads.len();
+    let squads = world.plan.fielded;
     match world.tuning.village.stations[station].kind {
         StationKind::Board => 0,
         StationKind::Bench => squads,

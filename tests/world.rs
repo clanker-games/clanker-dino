@@ -30,7 +30,7 @@ fn the_game_opens_in_the_village_and_the_gate_starts_the_hunt() {
             .iter()
             .any(|e| matches!(e, dino::Event::HuntStarted { hunt: 1 }))
     );
-    assert_eq!(world.squads.len(), world.tuning.squads.roster.len());
+    assert_eq!(world.squads.len(), world.tuning.squads.fielded);
     assert_eq!(world.dinos.len() as u32, world.tuning.hunt.herd + 1);
 }
 

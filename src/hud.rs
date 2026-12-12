@@ -6,9 +6,10 @@ use engine::prelude::*;
 use crate::squads::Doing;
 use crate::{Phase, World};
 
-/// The HUD's bar: a line for each squad, three at least.
-pub fn height(world: &World) -> f32 {
-    4.0 + world.squads.len().max(3) as f32 * 10.0
+/// The HUD's bar: three lines of squads. More than three squads go in two
+/// shorter columns (M7).
+pub fn height(_world: &World) -> f32 {
+    4.0 + 3.0 * 10.0
 }
 
 pub fn draw(world: &World, d: &mut DrawList) {
@@ -68,23 +69,40 @@ pub fn draw(world: &World, d: &mut DrawList) {
         )
         .tag("pouch", 0);
     }
+    let short = world.squads.len() > 3;
     for (n, squad) in world.squads.iter().enumerate() {
-        let doing = match squad.doing {
-            Doing::Hold => "holding",
-            Doing::Trap => "to the trap",
-            Doing::Fight => "fighting",
-            Doing::Flee => "running home",
-            Doing::Home => "home",
+        let doing = match (squad.doing, short) {
+            (Doing::Hold, false) => "holding",
+            (Doing::Trap, false) => "to the trap",
+            (Doing::Fight, false) => "fighting",
+            (Doing::Flee, false) => "running home",
+            (Doing::Hold, true) => "hold",
+            (Doing::Trap, true) => "trap",
+            (Doing::Fight, true) => "fight",
+            (Doing::Flee, true) => "run",
+            (Doing::Home, _) => "home",
         };
-        let text = format!(
-            "{}: {} of {} {}",
-            squad.leader,
-            squad.alive(),
-            squad.members.len(),
-            doing
-        );
-        d.text(vec2(420.0, 4.0 + n as f32 * 10.0), text, ink)
-            .tag("squad_status", squad.id);
+        let (text, at) = if short {
+            let text = format!(
+                "{} {}/{} {}",
+                squad.leader,
+                squad.alive(),
+                squad.members.len(),
+                doing
+            );
+            let x = 390.0 + (n / 3) as f32 * 126.0;
+            (text, vec2(x, 4.0 + (n % 3) as f32 * 10.0))
+        } else {
+            let text = format!(
+                "{}: {} of {} {}",
+                squad.leader,
+                squad.alive(),
+                squad.members.len(),
+                doing
+            );
+            (text, vec2(420.0, 4.0 + n as f32 * 10.0))
+        };
+        d.text(at, text, ink).tag("squad_status", squad.id);
     }
     let r = world.carry.region;
     if let Some(region) = world.tuning.regions.get(r) {

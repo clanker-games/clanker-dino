@@ -47,7 +47,7 @@ fn lose(world: &mut World) {
 #[test]
 fn each_station_opens_its_tab_and_enter_comes_back() {
     let mut world = common::world("village");
-    let squads = world.plan.squads.len();
+    let squads = world.plan.fielded;
     for (kind, tab) in [
         (StationKind::Board, 0),
         (StationKind::Bench, squads),
@@ -103,7 +103,7 @@ fn a_spear_drill_grows_every_squad_and_the_village_fills_it() {
         .map(|n| village::size(&world.carry, &tuning, n))
         .collect();
     // The longhouse, its first row: the drill.
-    world.plan.tab = world.plan.squads.len() + 1;
+    world.plan.tab = world.plan.fielded + 1;
     world.plan.row = 1;
     world.phase = Phase::Plan;
     let events = press(
@@ -157,7 +157,7 @@ fn the_dead_are_counted_and_the_squad_refills_at_home() {
     assert_eq!(world.carry.crews[1].members, members - 1);
     let events = press(&mut world, ENTER);
     let refilled = events.iter().find_map(|e| match e {
-        Event::CameHome { refilled } => Some(*refilled),
+        Event::CameHome { refilled, .. } => Some(*refilled),
         _ => None,
     });
     assert_eq!(refilled, Some(1));
@@ -266,7 +266,7 @@ fn the_hunt_takes_the_gear_set_in_the_longhouse() {
     // The longhouse's gear rows step within what the hunt may carry.
     let mut world = World::begin(1, tuning.clone(), Carry::new(&tuning), None, "village");
     world.phase = Phase::Plan;
-    world.plan.tab = world.plan.squads.len() + 1;
+    world.plan.tab = world.plan.fielded + 1;
     world.plan.row = world.plan.spears_row();
     for _ in 0..3 {
         press(

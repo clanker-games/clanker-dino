@@ -104,7 +104,7 @@ fn the_craft_tab_makes_a_spear_then_rope_then_a_net() {
     carry.stock.wood = 2;
     carry.stock.fiber = 4;
     let mut world = World::begin(1, tuning.clone(), carry, None, "plan");
-    let craft_tab = world.plan.squads.len() + 1;
+    let craft_tab = world.plan.fielded + 1;
     common::step(
         &mut world,
         Input {

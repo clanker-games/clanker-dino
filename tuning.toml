@@ -144,6 +144,8 @@ spots = [
     { name = "Ridge", at = [150.0, 34.0] },
     { name = "Pasture edge", at = [92.0, 36.0] },
     { name = "Gap top", at = [53.0, 8.0] },
+    { name = "South lip", at = [158.0, 86.0] },
+    { name = "Den rocks", at = [100.0, 92.0] },
 ]
 # The distances "a predator within" and "a predator closing within" can name.
 near = [10.0, 15.0, 20.0, 30.0]
@@ -175,6 +177,10 @@ show_rule = 1.2
 # within N yards and closing), wounded_N (a predator under N percent health)
 # or lost (the squad has lost a member). `then` is hold, trap, fight, shout,
 # bait or flee. One hit kills a member.
+# Squads of the roster the village fields at the start; the Camp upgrade
+# fields the rest, one a level (M7, the design's "4-6 squads per hunt").
+fielded = 3
+
 [[squads.roster]]
 leader = "Oru"
 members = 2
@@ -197,6 +203,33 @@ plan = { spot = 3, rules = [
 leader = "Bram"
 members = 2
 plan = { spot = 2, rules = [
+    { when = "wounded_50", then = "fight" },
+    { when = "near_10", then = "flee" },
+    { when = "never", then = "hold" },
+] }
+
+[[squads.roster]]
+leader = "Wenna"
+members = 2
+plan = { spot = 4, rules = [
+    { when = "horn", then = "trap" },
+    { when = "near_10", then = "flee" },
+    { when = "never", then = "hold" },
+] }
+
+[[squads.roster]]
+leader = "Dask"
+members = 2
+plan = { spot = 5, rules = [
+    { when = "approach_15", then = "fight" },
+    { when = "lost", then = "flee" },
+    { when = "never", then = "hold" },
+] }
+
+[[squads.roster]]
+leader = "Ilo"
+members = 2
+plan = { spot = 1, rules = [
     { when = "wounded_50", then = "fight" },
     { when = "near_10", then = "flee" },
     { when = "never", then = "hold" },
@@ -263,6 +296,11 @@ names = ["Ama", "Kesh", "Lio", "Runa", "Tavi", "Wen", "Joro", "Sefa"]
 # slots: every squad has `by` more rules; rack: the hunt carries `by` more
 # spears; growth: the village grows by `by` more each hunt), and each level's
 # cost from the stock, in order.
+# M7: while a hunt is out, each team of gatherers the Gatherers' hut allows
+# brings this in, if there are `gatherers` people at home for it.
+gather = { wood = 2, stone = 1, fiber = 2 }
+gatherers = 2
+
 [[village.upgrades]]
 name = "Spear drill"
 effect = "members"
@@ -290,6 +328,28 @@ name = "Longhouse"
 effect = "growth"
 by = 1
 costs = [{ wood = 4, stone = 2, meat = 2 }, { wood = 6, stone = 4, meat = 4 }]
+
+# M7: a fourth, fifth and sixth squad.
+[[village.upgrades]]
+name = "Camp"
+effect = "squads"
+by = 1
+costs = [
+    { wood = 4, stone = 2, meat = 3 },
+    { wood = 6, stone = 3, meat = 5 },
+    { wood = 8, stone = 4, meat = 8 },
+]
+
+# M7: the village gathers by itself while the hunt is out.
+[[village.upgrades]]
+name = "Gatherers' hut"
+effect = "gather"
+by = 1
+costs = [
+    { wood = 3, fiber = 2 },
+    { wood = 5, stone = 2, fiber = 3 },
+    { wood = 8, stone = 4, rope = 2 },
+]
 
 [hunt]
 # Duckbills in the herd.
@@ -428,6 +488,62 @@ prefer_player = 0.8
 meat = 4
 smell = 0.0
 
+# M7: the largest. The longneck is a grazer that does not run: inside its
+# ring it rears and stamps all round it. The tyrant is the biggest predator:
+# slower than a sprint, slow to turn, and two bites put the player down.
+[species.longneck]
+predator = false
+defends = true
+health = 28
+length = 14.0
+width = 4.5
+aware = 16.0
+react = 8.0
+attack = 8.0
+hearing = 0.7
+move = 0.8
+chase = 2.5
+flee = 5.0
+flee_time = 4.0
+turn = 0.9
+alert_time = 2.0
+telegraph = 1.2
+lunge_speed = 0.0
+lunge_time = 0.3
+recover = 2.2
+harm = 2
+give_up = 3.0
+flee_below = 0.15
+prefer_player = 0.8
+meat = 15
+smell = 0.0
+
+[species.tyrant]
+predator = true
+health = 24
+length = 10.0
+width = 3.6
+aware = 30.0
+react = 14.0
+attack = 8.0
+hearing = 1.4
+move = 2.0
+chase = 10.0
+flee = 9.0
+flee_time = 4.0
+turn = 1.4
+alert_time = 0.9
+telegraph = 0.8
+lunge_speed = 22.0
+lunge_time = 0.45
+recover = 1.6
+harm = 2
+give_up = 8.0
+flee_below = 0.1
+prefer_player = 0.5
+meat = 12
+smell = 60.0
+
 # The world (M5): its regions in order. The first is the valley above, its
 # traps, its spots, its patches and its herd; a later region gives its own
 # ground, and what it leaves out it takes from the first. Each region's
@@ -453,6 +569,8 @@ spots = [
     { name = "East wall", at = [136.0, 46.0] },
     { name = "Flats", at = [70.0, 100.0] },
     { name = "Gap top", at = [193.0, 82.0] },
+    { name = "Chute mouth", at = [112.0, 92.0] },
+    { name = "Far flats", at = [40.0, 40.0] },
 ]
 patches = [
     { item = "wood", area = [10.0, 20.0, 30.0, 30.0], count = 5 },
@@ -540,6 +658,8 @@ spots = [
     { name = "Slot top", at = [212.0, 62.0] },
     { name = "South rim", at = [100.0, 76.0] },
     { name = "Ash flat", at = [150.0, 104.0] },
+    { name = "West end", at = [18.0, 54.0] },
+    { name = "Slot mouth", at = [208.0, 128.0] },
 ]
 patches = [
     { item = "wood", area = [5.0, 5.0, 40.0, 28.0], count = 3 },
@@ -563,6 +683,7 @@ home = [6.0, 128.0]
 pasture = [120.0, 108.0]
 pasture_radius = 20.0
 den = [190.0, 28.0]
+onward = [234.0, 20.0]
 
 [[regions.traps]]
 name = "boulders"
@@ -609,6 +730,80 @@ zone = [208.0, 104.0, 8.0, 8.0]
 harm = 3
 harm_player = 0
 stun = 12.0
+noise = 30.0
+count = 1
+big = 5.5
+
+# M7: the big hunt. A wide basin with a corridor 40 yards across at its
+# east end, where the tyrant keeps its den; a rockslide on the corridor's
+# north rim that takes a crew of four; a pit at the corridor's west mouth;
+# and two longnecks grazing in the south.
+[[regions]]
+name = "Old basin"
+objective = "kill the tyrant"
+quarry = "tyrant"
+hunter = "tyrant"
+hardy = 1.0
+herd = 4
+groups = [{ species = "longneck", count = 2, at = [80.0, 100.0], radius = 22.0 }]
+spots = [
+    { name = "North rim", at = [175.0, 30.0] },
+    { name = "South rim", at = [175.0, 104.0] },
+    { name = "West mouth", at = [120.0, 44.0] },
+    { name = "Outcrop", at = [40.0, 56.0] },
+    { name = "South flat", at = [130.0, 120.0] },
+    { name = "East end", at = [226.0, 68.0] },
+]
+patches = [
+    { item = "wood", area = [5.0, 5.0, 40.0, 28.0], count = 3 },
+    { item = "stone", area = [150.0, 100.0, 60.0, 24.0], count = 5 },
+    { item = "fiber", area = [40.0, 80.0, 40.0, 20.0], count = 3 },
+]
+
+[regions.valley]
+width = 240.0
+height = 135.0
+floors = [[140.0, 48.0, 70.0, 40.0]]
+rocks = [
+    [140.0, 40.0, 70.0, 8.0],
+    [140.0, 88.0, 70.0, 8.0],
+    [30.0, 62.0, 20.0, 14.0],
+]
+start = [20.0, 120.0]
+home = [6.0, 128.0]
+pasture = [70.0, 40.0]
+pasture_radius = 22.0
+den = [200.0, 68.0]
+
+# A rockslide on the corridor's north rim: the biggest trap, and it takes a
+# crew of four, so a squad needs the Spear drill to spring it.
+[[regions.traps]]
+name = "rockslide"
+kind = "boulders"
+at = [175.0, 34.0]
+reach = 6.0
+crew = 4
+heave = 0.8
+fall = 0.8
+zone = [158.0, 48.0, 34.0, 22.0]
+harm = 8
+harm_player = 2
+stun = 6.0
+noise = 60.0
+count = 8
+
+[[regions.traps]]
+name = "pit"
+kind = "pit"
+at = [119.0, 69.0]
+reach = 0.0
+crew = 0
+heave = 0.0
+fall = 0.0
+zone = [112.0, 62.0, 14.0, 14.0]
+harm = 4
+harm_player = 0
+stun = 14.0
 noise = 30.0
 count = 1
 big = 5.5

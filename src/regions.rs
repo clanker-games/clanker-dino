@@ -47,6 +47,9 @@ pub struct RegionTuning {
     /// The species whose death wins a hunt here and does the objective (M6).
     #[serde(default = "raptor")]
     pub quarry: Species,
+    /// The predator at the den (M7): the raptor, or a bigger one.
+    #[serde(default = "raptor")]
+    pub hunter: Species,
     /// Other dinosaurs that roam their own part of the region (M6).
     #[serde(default)]
     pub groups: Vec<Group>,
@@ -71,6 +74,11 @@ impl Tuning {
     /// The groups of region `r`.
     pub fn groups(&self, r: usize) -> &[Group] {
         self.regions.get(r).map_or(&[], |x| x.groups.as_slice())
+    }
+
+    /// The predator at region `r`'s den.
+    pub fn hunter(&self, r: usize) -> Species {
+        self.regions.get(r).map_or(Species::Raptor, |x| x.hunter)
     }
 }
 

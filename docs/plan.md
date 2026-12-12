@@ -4,7 +4,7 @@ The milestones are in `design.md`. This is where the work stands.
 
 ## Status, 2026-12-12
 
-**M1, the ravine hunt, M2, plans, M3, hunts that cost, M4, the village, M5, the world, and M6, more dinosaurs, are built and their checks pass headless. Nobody has played any of them yet:** the owner plays them on Monday 2026-12-14 at the earliest. M7 is next.
+**All seven milestones are built and their checks pass headless: M1, the ravine hunt, M2, plans, M3, hunts that cost, M4, the village, M5, the world, M6, more dinosaurs, and M7, the big hunts. Nobody has played any of them yet:** the owner plays them on Monday 2026-12-14 at the earliest. What comes next waits on the owner: playing it, the open questions in `design.md` (capture above all), and the tuning notes below.
 
 The project was made from the engine's template by hand: the engine's `cargo new-game` could not build on the agent's machine, which has no ALSA, so `template/` was filled as `crates/ship/src/new_game.rs` fills it.
 
@@ -76,6 +76,15 @@ What M6 adds:
 
 The M6 checks, in `tests/species.rs`: both rows parse and name themselves; a hornface lets the player pass outside its ring, and charges one inside it after its telegraph, then grazes again when they leave; a speared hornface turns, a duckbill runs, and a badly hurt hornface runs; the clubtail's swing comes after its telegraph and does not move it; its armor takes the spear's harm unless it is open or stunned, and a thrown spear glances off and lands with the count kept; the pit holds under the player and a duckbill and takes a hornface; a roused hornface is danger and a grazing one is not; a rule names a kind and fires when that kind comes near; the flats go on after their raptor dies and are won with a hornface. Pictures: `hornfaces`, `charge`, `clubtail`, `pit`.
 
+What M7 adds:
+
+- Six squads. The roster has three more, Wenna, Dask and Ilo, each of two. The village fields three at the start (`[squads] fielded`), and the Camp upgrade (three levels) fields one more a level; a newly fielded squad fills from the people at home at once, and from then on like the others. The plan screen has a tab for each squad fielded, narrower and in small type past five tabs, and the HUD puts more than three squads in two short columns. Each region has two more spots, six in all, so six squads can stand apart.
+- Passive gathering: the Gatherers' hut (three levels). While a hunt is out, each level is a team of two people at home that brings in 2 wood, 1 stone and 2 fiber (`[village] gather` and `gatherers`). Fewer people at home, fewer teams. It counts on coming home, before the village grows and the squads refill.
+- The largest dinosaurs. The **tyrant** (24 health, 10 yards long) is a predator: it chases faster than a walk and slower than a sprint, turns slowly so a sharp turn gets away from it, and two bites put the player down. The **longneck** (28 health, 14 yards) grazes and stands its ground like the hornface; inside its 8 yards it rears and stamps all round it.
+- A fourth region, the Old basin, reached on foot from Ash ridge once its clubtail is dead: an open bowl with a corridor 40 yards across at its east end, the tyrant's den inside it, and two longnecks in the south. A region can now name its predator (`hunter`); the basin's is the tyrant, and killing it is the objective. Its traps: a rockslide on the corridor's north rim (8 harm, a 6 s stun, a crew of four, so a squad needs the Spear drill to spring it) and a pit at the corridor's west mouth.
+
+The M7 checks, in `tests/big.rs`: the Camp fields a fourth, fifth and sixth squad, each filled to its size, and no seventh; with six squads there are eight tabs and the digits reach them, and the hunt takes all six out; a newly fielded squad fills only from the people at home; the Gatherers' hut brings nothing with no level, two teams' worth with two levels, and one team's with people for only one; the Old basin has a tyrant at its den and two longnecks, both bigger than everything before, and the tyrant catches a walk but not a sprint and turns slower than a raptor; the rockslide takes four and not three; the longneck rears and then stamps where it stands; the basin is won with the tyrant; a save keeps six squads; and six squads, the player walking at the tyrant and blowing the horn, run 40 seconds of the basin with every step's check holding. `tests/regions.rs` now covers four regions. Pictures: `plan_six`, `home_m7`, `basin`, `longnecks`, `tyrant`.
+
 Not checked: how any of it feels. Nothing has been played, and `cargo sim`, `cargo play` and `cargo lint` were not run (no ALSA on the agent's machine).
 
 ## Defaults chosen
@@ -108,6 +117,9 @@ Picked by the agent on 2026-12-12 for the open questions of `design.md`, pending
 - **M6's species:** the design names no species beyond the duckbill and the raptor, so the two new ones are mine: a hornface that charges in a line and a clubtail that swings in place, as the two moves most unlike the raptor's lunge. Their numbers are a first guess. Each region's objective is now its quarry (the ravine's raptor, a hornface, the clubtail), with no choice of which; changing `quarry` and `objective` in `[[regions]]` changes it.
 - **The bigger trap** is a pit that only a big dinosaur falls into and that needs no crew, so a plan for it is to lead something onto it. Its size limit (`big`, 5.5 yards) leaves the raptor and the duckbills out; its harm and stun are a first guess.
 - **Danger:** a hornface or clubtail counts as danger for the squads' rules only while it is roused, so a squad does not fight or flee a grazing one.
+- **M7's squads** come from the Camp upgrade, one a level, and its costs (meat included) are a first guess. The three new squads start with two members and plans for the new spots; they are not leveled by anything but the Spear drill, the same as the first three.
+- **Passive gathering** is a village upgrade, so it is late game by cost, and it takes people at home, so it competes with refilling the squads. The amounts are a first guess.
+- **The largest dinosaurs** are mine, as M6's were: a tyrant as the biggest predator and a longneck as the biggest grazer. Only the Old basin has them. Killing the tyrant is its objective; the basin is the last region, so it opens no trail.
 - **Walking on to the next region** carries the hunt on with what came home and no refill from the village; the squads go too. It counts as neither a win nor a loss.
 - **The trail on** opens at the far corner (north-east in the flats, south-east in the ravine) and is drawn only when open.
 - **Wounds between hunts:** in M1 a "day" is one hunt. A raptor that lives heals a third of its health and keeps the spears in it, and its rings widen by a quarter for each hunt it was hurt in, up to double.
@@ -122,6 +134,8 @@ Picked by the agent on 2026-12-12 for the open questions of `design.md`, pending
 - M5: the new regions were laid out on paper and checked only by the tests and the pictures; the squads' default spots and rules were made for the ravine, so in the flats and on the ridge they may need a new plan.
 
 - M6: a hornface's charge on a player who stands still is three hits in about six seconds, enough to put them down from full health. Its 10-yard ring and a 0.9 s telegraph are meant to be dodged; worth feeling in play. The hornfaces graze in a group, so one roused by the player often rouses another that is close.
+
+- M7: in a headless run of the basin with six squads, the player walking straight at the tyrant and blowing the horn every five seconds, the player was at 1 health after 40 seconds; the squads' default plans for spots 4 and 5 were made with no feel for the basin, so the big hunt likely wants its own plan. The rockslide needs a squad of four, which only Teska's squad reaches with one level of the Spear drill.
 
 - M3: with a squad on the Lip, bait at the boulders draws the raptor to the squad, and it ends pressed against the wall under the boulders, which is where the trap wants it. With no one about it stands and eats. Worth seeing in play.
 

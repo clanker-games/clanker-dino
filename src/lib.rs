@@ -194,9 +194,16 @@ impl Carry {
                 .squads
                 .roster
                 .iter()
-                .map(|r| village::Crew {
+                .enumerate()
+                .map(|(n, r)| village::Crew {
                     leader: r.leader.clone(),
-                    members: r.members,
+                    // A squad the village does not field yet has nobody in
+                    // it; it fills from the people at home once it does.
+                    members: if n < tuning.squads.fielded {
+                        r.members
+                    } else {
+                        0
+                    },
                     veteran: 0,
                 })
                 .collect(),
@@ -265,6 +272,8 @@ pub enum Event {
     CameHome {
         /// Members the squads took on from the village.
         refilled: u32,
+        /// What the village's gatherers brought in (M7).
+        gathered: Stock,
     },
     Upgraded {
         upgrade: u32,
@@ -419,7 +428,11 @@ impl World {
     ) -> World {
         let mut tuning = tuning;
         tuning.enter(carry.region);
-        let plan = plan.unwrap_or_else(|| Plan::new(&tuning));
+        let mut plan = plan.unwrap_or_else(|| Plan::new(&tuning));
+        plan.fielded = village::fielded(&carry, &tuning);
+        if plan.tab >= plan.tabs() {
+            plan.tab = 0;
+        }
         let traps = traps::fresh(&tuning.traps);
         let player = Player::new(pt(tuning.valley.start), &tuning.player);
         let mut world = World {
@@ -673,6 +686,7 @@ impl World {
     pub fn go_home(&mut self, events: &mut Vec<Event>) {
         let seed = u64::from(self.rng.u32()) | (u64::from(self.rng.u32()) << 32);
         let mut carry = self.carry.clone();
+        let gathered = village::gather(&mut carry, &self.tuning);
         let refilled = village::refill(&mut carry, &self.tuning);
         let mut plan = self.plan.clone();
         plan.back = true;
@@ -680,7 +694,7 @@ impl World {
         let prev = self.prev_input;
         *self = World::begin(seed, tuning, carry, Some(plan), "home");
         self.prev_input = prev;
-        events.push(Event::CameHome { refilled });
+        events.push(Event::CameHome { refilled, gathered });
     }
 
     /// The hunt is over: what comes home, the dead counted, the tally, and

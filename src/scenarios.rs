@@ -100,7 +100,8 @@ fn hunt(world: &mut World) {
     crate::stock::scatter(world);
     add_herd(world);
     let den = pt(world.tuning.valley.den);
-    let raptor = add_raptor(world, den, std::f32::consts::PI);
+    let hunter = world.tuning.hunter(world.carry.region);
+    let raptor = add_hunter(world, hunter, den, std::f32::consts::PI);
     let t = world.tuning.hunt.clone();
     let carry = world.carry.here();
     let hardy = world.tuning.hardy(world.carry.region);
@@ -114,7 +115,7 @@ fn hunt(world: &mut World) {
     }
     d.wary = (t.wary * carry.raptor_scars as f32).min(t.wary_most);
     add_groups(world);
-    for n in 0..world.plan.squads.len() {
+    for n in 0..world.plan.fielded {
         add_squad(world, n);
     }
     for squad in &mut world.squads {
@@ -170,11 +171,13 @@ fn add_groups(world: &mut World) {
 }
 
 fn add_raptor(world: &mut World, pos: Vec2, heading: f32) -> usize {
-    let row = world.tuning.species.raptor.clone();
+    add_hunter(world, Species::Raptor, pos, heading)
+}
+
+fn add_hunter(world: &mut World, species: Species, pos: Vec2, heading: f32) -> usize {
+    let row = world.tuning.species.of(species).clone();
     let id = world.ids.next_id();
-    world
-        .dinos
-        .push(Dino::new(id, Species::Raptor, pos, heading, &row));
+    world.dinos.push(Dino::new(id, species, pos, heading, &row));
     world.dinos.len() - 1
 }
 
