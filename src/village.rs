@@ -367,7 +367,12 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.rect(Rect::new(gate.x - 2.0, y, 6.0, 4.0), Color::hex(0x4a3420))
             .tag("gate", 0);
     }
-    d.text(vec2(gate.x - 104.0, gate.y - 16.0), "To the valley >", ink)
+    let to = format!(
+        "To {} >",
+        world.tuning.region_name(world.carry.region).to_lowercase()
+    );
+    let w = to.len() as f32 * 8.0;
+    d.text(vec2(gate.x - w + 16.0, gate.y - 16.0), to, ink)
         .tag("gate_name", 0);
 }
 

@@ -22,6 +22,10 @@ pub struct ValleyTuning {
     pub pasture: [f32; 2],
     pub pasture_radius: f32,
     pub den: [f32; 2],
+    /// Where the trail on to the next region leaves, once this region's
+    /// objective is done (M5).
+    #[serde(default)]
+    pub onward: Option<[f32; 2]>,
 }
 
 impl ValleyTuning {

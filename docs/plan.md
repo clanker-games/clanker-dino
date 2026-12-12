@@ -4,7 +4,7 @@ The milestones are in `design.md`. This is where the work stands.
 
 ## Status, 2026-12-12
 
-**M1, the ravine hunt, M2, plans, M3, hunts that cost, and M4, the village, are built and their checks pass headless. Nobody has played any of them yet:** the owner plays them on Monday 2026-12-14 at the earliest. M5 is next.
+**M1, the ravine hunt, M2, plans, M3, hunts that cost, M4, the village, and M5, the world, are built and their checks pass headless. Nobody has played any of them yet:** the owner plays them on Monday 2026-12-14 at the earliest. M6 is next.
 
 The project was made from the engine's template by hand: the engine's `cargo new-game` could not build on the agent's machine, which has no ALSA, so `template/` was filled as `crates/ship/src/new_game.rs` fills it.
 
@@ -55,6 +55,17 @@ What M4 adds:
 
 The M4 checks, in `tests/village.rs`: each station opens its tab and Enter comes back; huts stand in the way; the Spear drill costs its stock, grows every squad, cannot be bought without the stock, and the village fills the new places; a member killed is counted and refilled at home from the people; a blow at the leader kills the other first, a fallen leader is named among the dead and the next name leads the next hunt, and the leaders who lived gain a hunt; a squad with nobody left stays home; the trail home turns the hunt back with the pouch; the Rule post gives every squad a fourth rule; the hunt takes the gear set in the longhouse, which steps only as far as the hunt may carry; a save keeps all of it. The new game opens in the village and the gate starts the hunt (`world.rs`).
 
+What M5 adds:
+
+- `regions.rs`: three regions in `[[regions]]`, each a valley of 240 by 135 yards with its own rock, traps, four spots, patches, herd and raptor. The ravine is the valley of M1 to M4. Fern flats: open ground, a chute between two long north-south walls with the boulders on its west wall, and a deadfall over a gap in a south-east wall; a herd of 7, and a raptor with 1.5 times the health (9). Ash ridge: a long canyon with the boulders on its north rim and a slot at its east end with the deadfall; a herd of 4, and a raptor with twice the health (12).
+- Objectives: each region's is to kill its raptor. The hunt board's Home tab lists them (done, open or unseen), and the HUD shows the region's over the hunt.
+- The trail on: once a region's objective is done, a trail opens at its far edge (`onward`). Walking onto it ends the hunt there as if turned back, with no tally, and the next region's hunt begins on foot with what came home. A region reached once is "found".
+- Fast travel: the Home tab has a "Set out to" row that steps through the regions found; the gate then reads "To fern flats" and the hunt starts there. The plan's map shows the region set out for.
+- Each region's raptor keeps its own wounds, spears and scars, in `Carry.regions`.
+- `Tuning::enter` puts a region's ground in the tables the rest of the game reads (`[valley]`, `[[traps]]`, `[squads] spots`, `[stock] patches`, `[hunt] herd`), so the first region's ground stays where it was and a later region gives only what differs. The save keeps the region and what the village knows of each.
+
+The M5 checks, in `tests/regions.rs`: every region's start, home, den, pasture, spots, trail on and traps are inside the valley and out of the rock, every trap can be sprung from a spot and falls on a corridor; entering a region and coming back restores the first; each region hunts on its own ground with its herd and a hardier raptor, and 20 seconds of it keep the per-step check; the trail on opens only when the raptor dies, and a second win is no second objective; walking it reaches the next region, which the board then offers, and the gate sets out for it; the last region has no trail on; a fresh village sets out only for the first; each region's raptor keeps its own wounds; a save keeps the region and loads its ground.
+
 Not checked: how any of it feels. Nothing has been played, and `cargo sim`, `cargo play` and `cargo lint` were not run (no ALSA on the agent's machine).
 
 ## Defaults chosen
@@ -83,6 +94,9 @@ Picked by the agent on 2026-12-12 for the open questions of `design.md`, pending
 - **Upgrades:** the four above and their costs are a first guess, in `[[village.upgrades]]`. Squads keep three rule slots from the start, as in M2, and the Rule post adds a fourth (the design had two growing to four).
 - **Coming home after a win or a loss** is Enter, not a walk back; only giving up is walked.
 - **Leaders:** the leader is the first member; veterancy is counted and shown but changes nothing yet.
+- **M5's world:** three regions in a row, each reached on foot from the one before once its raptor is dead, and then open to fast travel from the hunt board. Every region's objective is the same, kill its raptor, until M6 brings more species; the design's "species that roam their own areas" is each region's own herd and raptor for now. The new regions' layouts, herds (7 and 4) and raptor health (1.5 and 2 times) are a first guess.
+- **Walking on to the next region** carries the hunt on with what came home and no refill from the village; the squads go too. It counts as neither a win nor a loss.
+- **The trail on** opens at the far corner (north-east in the flats, south-east in the ravine) and is drawn only when open.
 - **Wounds between hunts:** in M1 a "day" is one hunt. A raptor that lives heals a third of its health and keeps the spears in it, and its rings widen by a quarter for each hunt it was hurt in, up to double.
 
 ## Tuning notes from the headless runs
@@ -91,6 +105,8 @@ Picked by the agent on 2026-12-12 for the open questions of `design.md`, pending
 - The raptor in the ravine rides the north wall in some runs; the ravine is 12 yards wide.
 
 - M2: the deadfall's zone is the gap and four yards north of it; Teska's squad stands five yards above that. A player who stops in the gap's mouth is under the log.
+
+- M5: the new regions were laid out on paper and checked only by the tests and the pictures; the squads' default spots and rules were made for the ravine, so in the flats and on the ridge they may need a new plan.
 
 - M3: with a squad on the Lip, bait at the boulders draws the raptor to the squad, and it ends pressed against the wall under the boulders, which is where the trap wants it. With no one about it stands and eats. Worth seeing in play.
 

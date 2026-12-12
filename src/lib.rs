@@ -18,6 +18,7 @@ pub mod nets;
 pub mod noise;
 pub mod plan;
 pub mod player;
+pub mod regions;
 pub mod scenarios;
 pub mod squads;
 pub mod stock;
@@ -86,14 +87,20 @@ pub struct Tuning {
     pub village: village::VillageTuning,
     pub hunt: HuntTuning,
     pub species: SpeciesTable,
+    /// The world's regions (M5); the first is the valley of the tables above.
+    #[serde(default)]
+    pub regions: Vec<regions::RegionTuning>,
 }
 
 impl Default for Tuning {
     /// The embedded `tuning.toml`. Panics if that file is not a complete tuning,
     /// which any test that makes a world would catch.
     fn default() -> Self {
-        match parse_tuning(include_str!("../tuning.toml")) {
-            Ok(tuning) => tuning,
+        match parse_tuning::<Tuning>(include_str!("../tuning.toml")) {
+            Ok(mut tuning) => {
+                tuning.enter(0);
+                tuning
+            }
             Err(error) => panic!("tuning.toml: {error}"),
         }
     }
@@ -116,6 +123,8 @@ pub enum Ending {
     Won,
     Lost,
     Left,
+    /// Walked the trail on to the next region (M5).
+    Onward,
 }
 
 /// Where the game is.
@@ -143,11 +152,12 @@ pub enum Phase {
 pub struct Carry {
     #[serde(default)]
     pub stock: Stock,
-    /// The raptor's health when the last hunt ended, if it lived through one.
-    pub raptor_health: Option<u32>,
-    pub raptor_spears: u32,
-    /// Hunts the raptor was hurt in and lived.
-    pub raptor_scars: u32,
+    /// The region hunted now, or set out for next (M5).
+    #[serde(default)]
+    pub region: usize,
+    /// What the village knows of each region, and what its raptor keeps.
+    #[serde(default)]
+    pub regions: Vec<regions::RegionCarry>,
     pub hunts: u32,
     pub won: u32,
     pub lost: u32,
@@ -199,6 +209,32 @@ impl Carry {
             ..Carry::default()
         }
     }
+
+    /// The region hunted now, as the village knows it.
+    pub fn here(&self) -> regions::RegionCarry {
+        self.regions.get(self.region).cloned().unwrap_or_default()
+    }
+
+    pub fn here_mut(&mut self) -> &mut regions::RegionCarry {
+        self.region_mut(self.region)
+    }
+
+    pub fn region_mut(&mut self, r: usize) -> &mut regions::RegionCarry {
+        if self.regions.len() <= r {
+            self.regions.resize(r + 1, regions::RegionCarry::default());
+        }
+        &mut self.regions[r]
+    }
+
+    /// The village can set out for region `r`: the first, or one reached.
+    pub fn found(&self, r: usize) -> bool {
+        r == 0 || self.regions.get(r).is_some_and(|x| x.found)
+    }
+
+    /// Region `r`'s objective is done.
+    pub fn done(&self, r: usize) -> bool {
+        self.regions.get(r).is_some_and(|x| x.done)
+    }
 }
 
 /// What a save keeps: what lasts from hunt to hunt, and the plan.
@@ -240,6 +276,15 @@ pub enum Event {
     },
     StationOpened {
         station: u32,
+    },
+    /// A region's objective is done: its raptor is dead.
+    ObjectiveDone {
+        region: u32,
+    },
+    /// The player walked the trail on into a region; `first` the first time.
+    RegionReached {
+        region: u32,
+        first: bool,
     },
     DinoState {
         dino: u32,
@@ -368,6 +413,8 @@ impl World {
         plan: Option<Plan>,
         start: &str,
     ) -> World {
+        let mut tuning = tuning;
+        tuning.enter(carry.region);
         let plan = plan.unwrap_or_else(|| Plan::new(&tuning));
         let traps = traps::fresh(&tuning.traps);
         let player = Player::new(pt(tuning.valley.start), &tuning.player);
@@ -565,6 +612,8 @@ impl World {
                     // everyone walks home with what they carry.
                     self.end_hunt(Ending::Left, events);
                     self.go_home(events);
+                } else if regions::at_onward(self) && !self.player.down {
+                    self.travel(events);
                 } else if self.player.down {
                     self.set_phase(Phase::Rout);
                     squads::rout(self);
@@ -619,7 +668,7 @@ impl World {
             meat: self.squads.iter().map(|s| s.meat).sum(),
             ..Stock::default()
         };
-        if ending == Ending::Left {
+        if matches!(ending, Ending::Left | Ending::Onward) {
             home.add(&self.pouch);
         }
         if won {
@@ -653,10 +702,20 @@ impl World {
         self.carry.stock.add(&home);
         if won {
             self.carry.won += 1;
-            self.carry.raptor_health = None;
-            self.carry.raptor_spears = 0;
-            self.carry.raptor_scars = 0;
+            let here = self.carry.here_mut();
+            here.raptor_health = None;
+            here.raptor_spears = 0;
+            here.raptor_scars = 0;
+            let first = !here.done;
+            here.done = true;
             events.push(Event::HuntWon);
+            if first {
+                events.push(Event::ObjectiveDone {
+                    region: self.carry.region as u32,
+                });
+            }
+        } else if ending == Ending::Onward {
+            // Moving on is neither a win nor a loss.
         } else if ending == Ending::Left {
             self.carry.left += 1;
             events.push(Event::HuntLeft);
@@ -669,12 +728,29 @@ impl World {
             .filter(|r| r.alive())
             .map(|r| (r.health, r.max_health, r.spears));
         if let Some((health, max, spears)) = carried {
+            let here = self.carry.here_mut();
             if health < max {
-                self.carry.raptor_scars += 1;
+                here.raptor_scars += 1;
             }
-            self.carry.raptor_health = Some(health);
-            self.carry.raptor_spears = spears;
+            here.raptor_health = Some(health);
+            here.raptor_spears = spears;
         }
+    }
+
+    /// The trail on: the hunt here ends as if turned back, without the
+    /// tally, and the next region's hunt begins with what came home.
+    pub fn travel(&mut self, events: &mut Vec<Event>) {
+        self.end_hunt(Ending::Onward, events);
+        let next = self.carry.region + 1;
+        self.carry.region = next;
+        let here = self.carry.here_mut();
+        let first = !here.found;
+        here.found = true;
+        events.push(Event::RegionReached {
+            region: next as u32,
+            first,
+        });
+        self.start_hunt(events);
     }
 }
 
@@ -757,6 +833,7 @@ impl Game for World {
         }
         d.camera(self.camera);
         valley::draw(&self.tuning.valley, d);
+        regions::draw(self, d);
         traps::draw(self, d);
         stock::draw(self, d);
         nets::draw(self, d);
@@ -787,6 +864,7 @@ impl Game for World {
                 | Event::Crafted { .. }
                 | Event::CameHome { .. }
                 | Event::Upgraded { .. }
+                | Event::RegionReached { .. }
         )
     }
 
@@ -821,6 +899,7 @@ impl Game for World {
 
     fn set_tuning(&mut self, tuning: Tuning) {
         self.tuning = tuning;
+        self.tuning.enter(self.carry.region);
     }
 
     fn check_invariants(&self) -> Result<(), String> {

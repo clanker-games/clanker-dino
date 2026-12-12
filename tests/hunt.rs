@@ -183,8 +183,8 @@ fn a_raptor_that_lives_keeps_its_wounds_and_is_warier_next_hunt() {
         }
     }
     assert!(over);
-    assert_eq!(world.carry.raptor_health, Some(2));
-    assert_eq!(world.carry.raptor_scars, 1);
+    assert_eq!(world.carry.here().raptor_health, Some(2));
+    assert_eq!(world.carry.here().raptor_scars, 1);
     // Home, then out of the gate again.
     common::step(
         &mut world,

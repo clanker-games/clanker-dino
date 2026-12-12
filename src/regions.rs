@@ -1,0 +1,157 @@
+//! The world (M5): regions, each a valley of its own with its traps, its
+//! squads' spots, its materials, its herd and a raptor hardier than the last.
+//! Each region has an objective, set on the hunt board: kill its raptor. With
+//! a region's objective done, a trail opens on its far edge to the next
+//! region, and walking it takes the hunt there; a region reached once is one
+//! the village can set out for (fast travel).
+//!
+//! `[[regions]]` in `tuning.toml` lists them. The first is the valley of M1
+//! to M4, whose ground stays in `[valley]`, `[[traps]]`, `[squads] spots`,
+//! `[stock] patches` and `[hunt] herd`; a later region gives its own, and
+//! what it leaves out it takes from the first. `Tuning::enter` puts a region's
+//! ground in those places, so the rest of the game reads them as before.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::squads::Spot;
+use crate::stock::Patch;
+use crate::traps::TrapTuning;
+use crate::valley::ValleyTuning;
+use crate::{Tuning, World, pt, yd};
+
+fn one() -> f32 {
+    1.0
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegionTuning {
+    pub name: String,
+    /// The hunt board's line for it.
+    pub objective: String,
+    /// The raptor's health here, times its row's.
+    #[serde(default = "one")]
+    pub hardy: f32,
+    #[serde(default)]
+    pub valley: Option<ValleyTuning>,
+    #[serde(default)]
+    pub traps: Option<Vec<TrapTuning>>,
+    #[serde(default)]
+    pub spots: Option<Vec<Spot>>,
+    #[serde(default)]
+    pub patches: Option<Vec<Patch>>,
+    #[serde(default)]
+    pub herd: Option<u32>,
+}
+
+/// What the village knows of a region, and what its raptor keeps.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct RegionCarry {
+    /// Reached on foot at least once; the village can set out for it.
+    pub found: bool,
+    /// Its objective is done: its raptor was killed.
+    pub done: bool,
+    /// The raptor's health when the last hunt here ended, if it lived.
+    pub raptor_health: Option<u32>,
+    pub raptor_spears: u32,
+    /// Hunts the raptor here was hurt in and lived.
+    pub raptor_scars: u32,
+}
+
+impl Tuning {
+    /// Puts region `r`'s ground where the game reads it. The first call keeps
+    /// the first region's ground from the top-level tables, so entering it
+    /// again after another restores it.
+    pub fn enter(&mut self, r: usize) {
+        if let Some(first) = self.regions.first_mut() {
+            first.valley.get_or_insert_with(|| self.valley.clone());
+            first.traps.get_or_insert_with(|| self.traps.clone());
+            first.spots.get_or_insert_with(|| self.squads.spots.clone());
+            first
+                .patches
+                .get_or_insert_with(|| self.stock.patches.clone());
+            first.herd.get_or_insert(self.hunt.herd);
+        }
+        let (Some(first), Some(region)) = (self.regions.first(), self.regions.get(r)) else {
+            return;
+        };
+        if let Some(v) = region.valley.as_ref().or(first.valley.as_ref()) {
+            self.valley = v.clone();
+        }
+        if let Some(v) = region.traps.as_ref().or(first.traps.as_ref()) {
+            self.traps = v.clone();
+        }
+        if let Some(v) = region.spots.as_ref().or(first.spots.as_ref()) {
+            self.squads.spots = v.clone();
+        }
+        if let Some(v) = region.patches.as_ref().or(first.patches.as_ref()) {
+            self.stock.patches = v.clone();
+        }
+        if let Some(v) = region.herd.or(first.herd) {
+            self.hunt.herd = v;
+        }
+    }
+
+    /// The name of region `r`.
+    pub fn region_name(&self, r: usize) -> &str {
+        self.regions
+            .get(r)
+            .map_or("the valley", |x| x.name.as_str())
+    }
+
+    /// The raptor's health in region `r`, times its row's.
+    pub fn hardy(&self, r: usize) -> f32 {
+        self.regions.get(r).map_or(1.0, |x| x.hardy)
+    }
+}
+
+/// The trail on to the next region, if this one's objective is done and
+/// there is a next.
+pub fn onward(world: &World) -> Option<Vec2> {
+    let r = world.carry.region;
+    if r + 1 >= world.tuning.regions.len() || !world.carry.done(r) {
+        return None;
+    }
+    world.tuning.valley.onward.map(pt)
+}
+
+/// The player stands on the open trail on.
+pub fn at_onward(world: &World) -> bool {
+    onward(world).is_some_and(|at| world.player.pos.distance(at) <= yd(world.tuning.village.trail))
+}
+
+/// The regions the village can set out for, in order.
+pub fn found(world: &World) -> Vec<usize> {
+    (0..world.tuning.regions.len().max(1))
+        .filter(|r| world.carry.found(*r))
+        .collect()
+}
+
+/// Sets out for the next or the last region found, by `by`.
+pub fn pick(world: &mut World, by: i32) {
+    let list = found(world);
+    let at = list
+        .iter()
+        .position(|r| *r == world.carry.region)
+        .unwrap_or(0) as i32;
+    let n = list.len() as i32;
+    let r = list[(at + by).rem_euclid(n) as usize];
+    world.carry.region = r;
+    world.tuning.enter(r);
+}
+
+/// The open trail on, drawn like the trail home, with where it goes.
+pub fn draw(world: &World, d: &mut DrawList) {
+    let Some(at) = onward(world) else { return };
+    let start = pt(world.tuning.valley.start);
+    let mid = at + (start - at) * 0.25;
+    d.stroke(&[at, mid], 10.0, Color::hex(0x6b5a3a).with_alpha(170))
+        .tag("onward", 0);
+    let next = world.tuning.region_name(world.carry.region + 1);
+    let text = format!("to {next}");
+    let w = text.len() as f32 * 8.0;
+    let x = (at.x - w / 2.0).clamp(4.0, world.tuning.valley.bounds().right() - w - 4.0);
+    d.text(vec2(x, at.y - 18.0), text, Color::hex(0xf0c850))
+        .tag("onward", 1);
+}

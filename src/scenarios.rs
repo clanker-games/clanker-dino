@@ -102,8 +102,11 @@ fn hunt(world: &mut World) {
     let den = pt(world.tuning.valley.den);
     let raptor = add_raptor(world, den, std::f32::consts::PI);
     let t = world.tuning.hunt.clone();
-    let carry = world.carry.clone();
+    let carry = world.carry.here();
+    let hardy = world.tuning.hardy(world.carry.region);
     let d = &mut world.dinos[raptor];
+    d.max_health = ((d.max_health as f32 * hardy).round() as u32).max(1);
+    d.health = d.max_health;
     if let Some(health) = carry.raptor_health {
         let healed = (t.heal * d.max_health as f32).round() as u32;
         d.health = (health + healed).clamp(1, d.max_health);

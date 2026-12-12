@@ -97,6 +97,8 @@ pasture = [60.0, 50.0]
 pasture_radius = 22.0
 # Where the raptor starts, on the pasture's east edge.
 den = [96.0, 66.0]
+# Where the trail on to the next region leaves, once the raptor here is dead.
+onward = [234.0, 118.0]
 
 # The traps: part of the valley, free, each sprung once a hunt by a squad
 # (design, "Traps"). `at` is where the crew pushes, from within `reach`;
@@ -364,3 +366,147 @@ prefer_player = 0.4
 # A raptor's carcass gives no meat the village eats; it smells bait from far.
 meat = 0
 smell = 45.0
+
+# The world (M5): its regions in order. The first is the valley above, its
+# traps, its spots, its patches and its herd; a later region gives its own
+# ground, and what it leaves out it takes from the first. Each region's
+# objective is to kill its raptor; with that done, a trail opens at its
+# valley's `onward` to the next region, and a region reached once is one the
+# hunt board can set out for. `hardy` is the raptor's health there, times its
+# row's. The squads' plans name spots by their place in the list, so every
+# region gives four.
+[[regions]]
+name = "The ravine"
+objective = "kill its raptor"
+
+[[regions]]
+name = "Fern flats"
+objective = "kill its raptor"
+hardy = 1.5
+herd = 7
+spots = [
+    { name = "West wall", at = [94.0, 46.0] },
+    { name = "East wall", at = [136.0, 46.0] },
+    { name = "Flats", at = [70.0, 100.0] },
+    { name = "Gap top", at = [193.0, 82.0] },
+]
+patches = [
+    { item = "wood", area = [10.0, 20.0, 30.0, 30.0], count = 5 },
+    { item = "stone", area = [140.0, 104.0, 60.0, 22.0], count = 3 },
+    { item = "fiber", area = [44.0, 84.0, 50.0, 30.0], count = 5 },
+]
+
+# Open flats, a chute between two long rock walls running north and south
+# through the middle, and a gap in a wall to the south-east.
+[regions.valley]
+width = 240.0
+height = 135.0
+floors = [[107.0, 20.0, 16.0, 60.0], [190.0, 90.0, 6.0, 7.0]]
+rocks = [
+    [100.0, 20.0, 7.0, 60.0],
+    [123.0, 20.0, 7.0, 60.0],
+    [150.0, 90.0, 40.0, 7.0],
+    [196.0, 90.0, 40.0, 7.0],
+]
+start = [30.0, 110.0]
+home = [6.0, 128.0]
+pasture = [60.0, 58.0]
+pasture_radius = 24.0
+den = [160.0, 50.0]
+onward = [234.0, 20.0]
+
+[[regions.traps]]
+name = "boulders"
+kind = "boulders"
+# A pile on the chute's west wall.
+at = [96.0, 50.0]
+reach = 6.0
+crew = 2
+heave = 0.5
+fall = 0.6
+zone = [107.0, 42.0, 16.0, 16.0]
+harm = 5
+harm_player = 1
+stun = 4.5
+noise = 45.0
+count = 5
+
+[[regions.traps]]
+name = "deadfall"
+kind = "log"
+at = [193.0, 86.0]
+reach = 5.0
+crew = 3
+heave = 0.2
+fall = 0.2
+zone = [188.0, 89.0, 10.0, 12.0]
+harm = 2
+harm_player = 1
+stun = 7.0
+noise = 30.0
+count = 1
+
+[[regions]]
+name = "Ash ridge"
+objective = "kill its raptor"
+hardy = 2.0
+herd = 4
+spots = [
+    { name = "Canyon rim", at = [100.0, 32.0] },
+    { name = "Slot top", at = [212.0, 62.0] },
+    { name = "South rim", at = [100.0, 76.0] },
+    { name = "Ash flat", at = [150.0, 104.0] },
+]
+patches = [
+    { item = "wood", area = [5.0, 5.0, 40.0, 28.0], count = 3 },
+    { item = "stone", area = [100.0, 82.0, 80.0, 24.0], count = 5 },
+    { item = "fiber", area = [40.0, 90.0, 50.0, 30.0], count = 3 },
+]
+
+# A long canyon east and west, and a slot north and south at its east end.
+[regions.valley]
+width = 240.0
+height = 135.0
+floors = [[30.0, 48.0, 150.0, 14.0], [208.0, 70.0, 8.0, 50.0]]
+rocks = [
+    [30.0, 40.0, 150.0, 8.0],
+    [30.0, 62.0, 150.0, 8.0],
+    [200.0, 70.0, 8.0, 50.0],
+    [216.0, 70.0, 8.0, 50.0],
+]
+start = [20.0, 110.0]
+home = [6.0, 128.0]
+pasture = [120.0, 108.0]
+pasture_radius = 20.0
+den = [190.0, 28.0]
+
+[[regions.traps]]
+name = "boulders"
+kind = "boulders"
+# A pile on the canyon's north rim.
+at = [100.0, 36.0]
+reach = 6.0
+crew = 2
+heave = 0.5
+fall = 0.6
+zone = [90.0, 48.0, 24.0, 14.0]
+harm = 5
+harm_player = 1
+stun = 4.5
+noise = 45.0
+count = 5
+
+[[regions.traps]]
+name = "deadfall"
+kind = "log"
+at = [212.0, 66.0]
+reach = 5.0
+crew = 3
+heave = 0.2
+fall = 0.2
+zone = [206.0, 70.0, 12.0, 12.0]
+harm = 2
+harm_player = 1
+stun = 7.0
+noise = 30.0
+count = 1

@@ -155,4 +155,33 @@ fn shots() {
     world.plan.tab = world.plan.squads.len() + 1;
     world.plan.row = 1;
     shot(&world, "longhouse");
+    // M5: the home tab with the objectives and the region to set out for,
+    // the trail on open in the ravine, and the flats and the ridge.
+    let mut world = common::world("village");
+    world.carry.region_mut(0).done = true;
+    world.carry.region_mut(1).found = true;
+    dino::regions::pick(&mut world, 1);
+    world.phase = dino::Phase::Plan;
+    world.plan.tab = world.plan.squads.len() + 1;
+    world.plan.row = world.plan.region_row();
+    shot(&world, "regions");
+    world.plan.tab = 0;
+    world.plan.row = 1;
+    shot(&world, "plan_flats");
+    let tuning = dino::Tuning::default();
+    let mut carry = dino::Carry::new(&tuning);
+    carry.region_mut(0).done = true;
+    let mut world = World::begin(1, tuning.clone(), carry, None, "hunt");
+    world.player.pos = dino::pt([210.0, 112.0]);
+    common::hold(&mut world, Input::NONE, 30);
+    shot(&world, "onward");
+    for (r, at, name) in [(1, [115.0, 70.0], "flats"), (2, [110.0, 75.0], "ridge")] {
+        let mut carry = dino::Carry::new(&tuning);
+        carry.region = r;
+        carry.region_mut(r).found = true;
+        let mut world = World::begin(1, tuning.clone(), carry, None, "hunt");
+        world.player.pos = dino::pt(at);
+        common::hold(&mut world, Input::NONE, 30);
+        shot(&world, name);
+    }
 }

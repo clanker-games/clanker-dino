@@ -86,6 +86,15 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.text(vec2(420.0, 4.0 + n as f32 * 10.0), text, ink)
             .tag("squad_status", squad.id);
     }
+    let r = world.carry.region;
+    if let Some(region) = world.tuning.regions.get(r) {
+        let line = if world.carry.done(r) {
+            format!("{}: objective done", region.name)
+        } else {
+            format!("{}: {}", region.name, region.objective)
+        };
+        d.text(vec2(8.0, 346.0), line, dim).tag("region", r as u32);
+    }
     let banner = match world.phase {
         Phase::Won => Some("THE RAPTOR IS DOWN".to_string()),
         Phase::Rout => Some("YOU ARE DOWN. THE SQUADS RUN.".to_string()),

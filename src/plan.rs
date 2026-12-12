@@ -101,6 +101,10 @@ impl Plan {
     pub fn nets_row(&self) -> usize {
         2 + self.ups
     }
+    /// The village tab's row for the region the hunt sets out for (M5).
+    pub fn region_row(&self) -> usize {
+        3 + self.ups
+    }
 
     /// The recipe on a row of the crafting tab.
     pub fn recipe_of(&self, row: usize) -> Option<usize> {
@@ -114,7 +118,7 @@ impl Plan {
             return 1 + self.crafts + 1;
         }
         if self.on_village() {
-            return 1 + self.ups + 2 + 1;
+            return 1 + self.ups + 3 + 1;
         }
         2 + self.shown().map_or(0, |p| p.rules.len()) * 2 + 1
     }
@@ -156,7 +160,7 @@ fn change(world: &mut World, row: usize, by: i32) {
         return;
     }
     if plan.on_village() {
-        let (spears, nets) = (plan.spears_row(), plan.nets_row());
+        let (spears, nets, region) = (plan.spears_row(), plan.nets_row(), plan.region_row());
         let most_spears = crate::village::carry_spears(&world.carry, &world.tuning);
         let most_nets = world.tuning.stock.carry_nets;
         let gear = &mut world.carry.loadout;
@@ -165,6 +169,8 @@ fn change(world: &mut World, row: usize, by: i32) {
             gear.spears = step(gear.spears, most_spears);
         } else if row == nets {
             gear.nets = step(gear.nets, most_nets);
+        } else if row == region {
+            crate::regions::pick(world, by);
         }
         return;
     }
@@ -331,6 +337,9 @@ fn value_text(world: &World, row: usize) -> String {
         }
         if row == plan.nets_row() {
             return format!("< {} >", gear.nets);
+        }
+        if row == plan.region_row() {
+            return format!("< {} >", world.tuning.region_name(world.carry.region));
         }
         return String::new();
     }
@@ -601,6 +610,7 @@ fn draw_village(world: &World, d: &mut DrawList) {
     for (i, label) in [
         (plan.spears_row(), "Take spears"),
         (plan.nets_row(), "Take nets"),
+        (plan.region_row(), "Set out to"),
     ] {
         cursor(d, i);
         d.text_scaled(vec2(44.0, row_at(&world.plan, i)), label, 2, dim)
@@ -614,6 +624,7 @@ fn draw_village(world: &World, d: &mut DrawList) {
         )
         .tag("plan_value", i as u32);
     }
+    draw_regions(world, d);
     let start = plan.rows() - 1;
     cursor(d, start);
     d.text_scaled(
@@ -625,15 +636,38 @@ fn draw_village(world: &World, d: &mut DrawList) {
     .tag("plan_value", start as u32);
 }
 
+/// The hunt board's objectives: each region, done, open to set out for, or
+/// not reached yet. Its objective shows over the hunt.
+fn draw_regions(world: &World, d: &mut DrawList) {
+    let ink = Color::hex(0xe8e0c8);
+    let dim = Color::hex(0x8a8670);
+    let c = &world.carry;
+    d.text(vec2(476.0, 84.0), "Objectives", ink)
+        .tag("plan_regions", 0);
+    for (r, region) in world.tuning.regions.iter().enumerate() {
+        let (state, color) = if c.done(r) {
+            ("done", dim)
+        } else if c.found(r) {
+            ("open", ink)
+        } else {
+            ("unseen", dim)
+        };
+        let y = 98.0 + r as f32 * 12.0;
+        d.text(vec2(476.0, y), format!("{}: {state}", region.name), color)
+            .tag("plan_region", r as u32);
+    }
+}
+
 /// Under the rows: the tally, what the hunt takes, and the keys.
 fn draw_foot(world: &World, d: &mut DrawList) {
     let dim = Color::hex(0x8a8670);
     let c = &world.carry;
     let mut tally = format!("Hunts {}  won {}  lost {}", c.hunts, c.won, c.lost);
-    if let Some(h) = c.raptor_health {
+    let here = c.here();
+    if let Some(h) = here.raptor_health {
         tally.push_str(&format!(
-            ". The raptor lives: {h} health, {} spears in it",
-            c.raptor_spears
+            ". Its raptor lives: {h} health, {} spears in it",
+            here.raptor_spears
         ));
     }
     d.text(vec2(40.0, 252.0), tally, dim).tag("plan_tally", 0);
