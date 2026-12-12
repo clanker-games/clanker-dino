@@ -1,20 +1,24 @@
-//! The squads: villagers in pairs, each following the rules the player set on
-//! the plan screen (design, "Squads"). A rule is a condition and an action;
-//! a squad reads its rules top-down every step and does the first whose
-//! condition holds and whose action it can do. An action, once begun, goes on
-//! until it is done or another rule fires with a different action.
+//! The squads: small groups of villagers, each following the rules the player
+//! set on the plan screen (design, "Squads"). A rule is a condition and an
+//! action; a squad reads its rules top-down every step and does the first
+//! whose condition holds and whose action it can do. An action, once begun,
+//! goes on until it is done or another rule fires with a different action.
 //!
-//! In M1 the conditions are the horn (it sounded within `horn_hold`) and a
-//! predator within N yards of a member, and the actions are hold the spot,
-//! spring the trap and flee home. One hit kills a member. When the player goes
-//! down every squad runs home: the rout.
+//! The conditions: the horn sounded within `horn_hold`; a predator within N
+//! yards of a member; one within N yards and closing; a predator under N
+//! percent of its health; the squad has lost a member. The actions: hold the
+//! spot, spring a trap it has the crew for, fight with its own spears, shout
+//! to draw a predator, and flee home. One hit kills a member. When the player
+//! goes down every squad runs home: the rout.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::boulders;
+use crate::noise::NoiseKind;
+use crate::player::Flying;
+use crate::traps;
 use crate::valley;
-use crate::{Event, World, pt, yd};
+use crate::{Event, World, pt, steps, yd};
 
 /// What a rule waits for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,6 +29,12 @@ pub enum When {
     Horn,
     /// A predator is within this many yards of a member.
     Near(u32),
+    /// A predator is within this many yards of a member and coming closer.
+    Approach(u32),
+    /// A living predator is under this percent of its health.
+    Wounded(u32),
+    /// The squad has lost a member.
+    Lost,
 }
 
 impl TryFrom<String> for When {
@@ -34,11 +44,22 @@ impl TryFrom<String> for When {
         match text.as_str() {
             "never" => Ok(When::Never),
             "horn" => Ok(When::Horn),
-            _ => text
-                .strip_prefix("near_")
-                .and_then(|n| n.parse().ok())
-                .map(When::Near)
-                .ok_or_else(|| format!("a rule's `when` is never, horn or near_N, not {text:?}")),
+            "lost" => Ok(When::Lost),
+            _ => {
+                let number = |prefix: &str| {
+                    text.strip_prefix(prefix)
+                        .and_then(|n| n.parse::<u32>().ok())
+                };
+                number("near_")
+                    .map(When::Near)
+                    .or_else(|| number("approach_").map(When::Approach))
+                    .or_else(|| number("wounded_").map(When::Wounded))
+                    .ok_or_else(|| {
+                        format!(
+                            "a rule's `when` is never, horn, near_N, approach_N, wounded_N or lost, not {text:?}"
+                        )
+                    })
+            }
         }
     }
 }
@@ -49,6 +70,9 @@ impl From<When> for String {
             When::Never => "never".to_string(),
             When::Horn => "horn".to_string(),
             When::Near(n) => format!("near_{n}"),
+            When::Approach(n) => format!("approach_{n}"),
+            When::Wounded(n) => format!("wounded_{n}"),
+            When::Lost => "lost".to_string(),
         }
     }
 }
@@ -60,6 +84,9 @@ impl When {
             When::Never => "never".to_string(),
             When::Horn => "horn sounds".to_string(),
             When::Near(n) => format!("predator within {n} yd"),
+            When::Approach(n) => format!("predator closing, {n} yd"),
+            When::Wounded(n) => format!("predator under {n}%"),
+            When::Lost => "we lose one".to_string(),
         }
     }
 }
@@ -70,19 +97,25 @@ impl When {
 pub enum Then {
     /// Stand at the squad's spot.
     Hold,
-    /// Go to the boulders and push them over.
+    /// Go to a trap it has the crew for, and spring it.
     Trap,
+    /// Throw its own spears at the nearest predator.
+    Fight,
+    /// Shout, to draw a predator to it.
+    Shout,
     /// Run home, out of the hunt.
     Flee,
 }
 
 impl Then {
-    pub const ALL: [Then; 3] = [Then::Hold, Then::Trap, Then::Flee];
+    pub const ALL: [Then; 5] = [Then::Hold, Then::Trap, Then::Fight, Then::Shout, Then::Flee];
 
     pub fn label(self) -> &'static str {
         match self {
             Then::Hold => "hold",
             Then::Trap => "spring trap",
+            Then::Fight => "fight",
+            Then::Shout => "shout",
             Then::Flee => "flee",
         }
     }
@@ -110,17 +143,47 @@ pub struct SquadPlan {
     pub rules: Vec<Rule>,
 }
 
+impl SquadPlan {
+    /// Moves rule `from` by `by` places, keeping it in the list. The rule's
+    /// new place.
+    pub fn move_rule(&mut self, from: usize, by: i32) -> usize {
+        let n = self.rules.len() as i32;
+        if n == 0 || from >= self.rules.len() {
+            return from;
+        }
+        let to = (from as i32 + by).clamp(0, n - 1) as usize;
+        let rule = self.rules.remove(from);
+        self.rules.insert(to, rule);
+        to
+    }
+}
+
+/// A squad of the village: who leads it, how many, and its plan to start with.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Roster {
+    pub leader: String,
+    pub members: u32,
+    pub plan: SquadPlan,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SquadsTuning {
     pub spots: Vec<Spot>,
     pub near: Vec<f32>,
+    pub wounded: Vec<u32>,
     pub walk: f32,
     pub flee: f32,
-    pub members: u32,
-    pub leaders: Vec<String>,
+    pub slots: usize,
+    pub trap_range: f32,
+    pub spears: u32,
+    pub fight_range: f32,
+    pub throw_gap: f32,
+    pub shout: f32,
+    pub shout_gap: f32,
     pub show_rule: f32,
-    pub default: SquadPlan,
+    pub roster: Vec<Roster>,
 }
 
 /// What a squad is doing.
@@ -129,6 +192,7 @@ pub struct SquadsTuning {
 pub enum Doing {
     Hold,
     Trap,
+    Fight,
     Flee,
     /// Home, out of the hunt.
     Home,
@@ -141,6 +205,9 @@ pub struct Member {
     pub alive: bool,
     /// False once home.
     pub on_field: bool,
+    /// Its own spears, for a fight.
+    pub spears: u32,
+    pub throw_wait: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -154,6 +221,9 @@ pub struct Squad {
     pub rule: Option<usize>,
     /// Steps the fired rule is still shown over its head.
     pub shown: u32,
+    /// The trap it is going to, by its place in `[[traps]]`.
+    pub trap: Option<usize>,
+    pub shout_wait: u32,
 }
 
 /// A member's radius, in pixels.
@@ -162,29 +232,42 @@ pub const RADIUS: f32 = 3.0;
 impl Squad {
     pub fn new(
         id: u32,
-        leader: String,
+        roster: &Roster,
         plan: SquadPlan,
         tuning: &SquadsTuning,
         ids: &mut Ids,
     ) -> Squad {
         let spot = spot_at(tuning, plan.spot);
-        let members = (0..tuning.members)
+        let members = (0..roster.members)
             .map(|i| Member {
                 id: ids.next_id(),
                 pos: spot + offset(i),
                 alive: true,
                 on_field: true,
+                spears: tuning.spears,
+                throw_wait: 0,
             })
             .collect();
         Squad {
             id,
-            leader,
+            leader: roster.leader.clone(),
             plan,
             members,
             doing: Doing::Hold,
             rule: None,
             shown: 0,
+            trap: None,
+            shout_wait: 0,
         }
+    }
+
+    pub fn on_field(&self) -> impl Iterator<Item = &Member> {
+        self.members.iter().filter(|m| m.alive && m.on_field)
+    }
+
+    /// Spears its members still hold, on the field.
+    pub fn spears(&self) -> u32 {
+        self.on_field().map(|m| m.spears).sum()
     }
 
     pub fn alive(&self) -> u32 {
@@ -200,10 +283,11 @@ impl Squad {
     }
 }
 
-/// A member's place round a point, so a pair stands side by side.
+/// A member's place round a point: side by side, three to a line.
 fn offset(i: u32) -> Vec2 {
-    let side = if i.is_multiple_of(2) { -1.0 } else { 1.0 };
-    vec2(side * yd(1.5), yd(0.6) * (i / 2) as f32)
+    let across = [-1.0, 1.0, 0.0][(i % 3) as usize];
+    let down = if i % 3 == 2 { 1.4 } else { 0.0 } + (i / 3) as f32 * 2.0;
+    vec2(across * yd(1.6), yd(down))
 }
 
 pub fn spot_at(tuning: &SquadsTuning, spot: usize) -> Vec2 {
@@ -223,19 +307,63 @@ fn holds(world: &World, squad: &Squad, when: When) -> bool {
         When::Near(n) => {
             let predators = world.predators();
             squad
-                .members
-                .iter()
-                .filter(|m| m.alive && m.on_field)
+                .on_field()
                 .any(|m| predators.iter().any(|p| p.distance(m.pos) <= yd(n as f32)))
         }
+        When::Approach(n) => world
+            .dinos
+            .iter()
+            .filter(|d| d.alive() && world.row(d.species).predator)
+            .any(|d| {
+                squad.on_field().any(|m| {
+                    let now = d.pos.distance(m.pos);
+                    now <= yd(n as f32) && now < d.last.distance(m.pos) - 0.01
+                })
+            }),
+        When::Wounded(n) => world
+            .dinos
+            .iter()
+            .filter(|d| d.alive() && world.row(d.species).predator)
+            .any(|d| d.health * 100 < n * d.max_health),
+        When::Lost => squad.members.iter().any(|m| !m.alive),
     }
+}
+
+/// The trap the squad would spring: the one it is at, or the nearest ready
+/// one in range of its spot that its living members can crew.
+fn trap_for(world: &World, squad: &Squad) -> Option<usize> {
+    let crew = squad.alive();
+    if let Some(t) = squad.trap
+        && let (Some(trap), Some(row)) = (world.traps.get(t), world.tuning.traps.get(t))
+        && (trap.heaving_by(squad.id) || (trap.ready() && row.crew <= crew))
+    {
+        return Some(t);
+    }
+    let spot = spot_at(&world.tuning.squads, squad.plan.spot);
+    traps::for_squad(world, spot, yd(world.tuning.squads.trap_range), crew)
+}
+
+/// The nearest living predator within `range` pixels of the squad.
+fn quarry(world: &World, squad: &Squad, range: f32) -> Option<Vec2> {
+    let head = squad.center()?;
+    world
+        .predators()
+        .into_iter()
+        .filter(|p| p.distance(head) <= range)
+        .min_by(|a, b| a.distance(head).total_cmp(&b.distance(head)))
 }
 
 /// The squad can do the action now.
 fn can(world: &World, squad: &Squad, then: Then) -> bool {
     match then {
         Then::Hold | Then::Flee => true,
-        Then::Trap => world.boulders.ready() && squad.alive() >= world.tuning.boulders.crew,
+        Then::Trap => trap_for(world, squad).is_some(),
+        // A fight needs spears and a predator near enough to go to.
+        Then::Fight => {
+            squad.spears() > 0
+                && quarry(world, squad, yd(world.tuning.squads.fight_range * 2.0)).is_some()
+        }
+        Then::Shout => squad.shout_wait == 0 && squad.center().is_some(),
     }
 }
 
@@ -262,12 +390,21 @@ fn step_squad(world: &mut World, i: usize, events: &mut Vec<Event>) {
             .map(|(n, r)| (n, r.then));
         let id = squad.id;
         let doing = match fired {
+            Some((n, Then::Shout)) => {
+                shout(world, i, n, events);
+                Doing::Hold
+            }
             Some((n, then)) => {
                 let now = match then {
-                    Then::Hold => Doing::Hold,
+                    Then::Hold | Then::Shout => Doing::Hold,
                     Then::Trap => Doing::Trap,
+                    Then::Fight => Doing::Fight,
                     Then::Flee => Doing::Flee,
                 };
+                if now == Doing::Trap {
+                    let trap = trap_for(world, &world.squads[i]);
+                    world.squads[i].trap = trap;
+                }
                 let squad = &mut world.squads[i];
                 if now != squad.doing || squad.rule != Some(n) {
                     if now != squad.doing {
@@ -285,20 +422,50 @@ fn step_squad(world: &mut World, i: usize, events: &mut Vec<Event>) {
             None => world.squads[i].doing,
         };
         world.squads[i].doing = doing;
-        // A trap it can no longer spring: back to its spot.
-        if doing == Doing::Trap && !world.boulders.ready() && !world.boulders.heaving_by(id) {
-            world.squads[i].doing = Doing::Hold;
-            world.squads[i].rule = None;
+        // A trap it can no longer spring, or a fight it has no spears or
+        // quarry for: back to its spot.
+        let stale = match doing {
+            Doing::Trap => {
+                let squad = &world.squads[i];
+                trap_for(world, squad).is_none_or(|t| Some(t) != squad.trap)
+            }
+            Doing::Fight => !can(world, &world.squads[i], Then::Fight),
+            _ => false,
+        };
+        if stale {
+            let squad = &mut world.squads[i];
+            squad.doing = Doing::Hold;
+            squad.rule = None;
+            squad.trap = None;
         }
     }
     let squads = world.tuning.squads.clone();
     let valley = world.tuning.valley.clone();
+    let fight_at = quarry(world, &world.squads[i], yd(squads.fight_range * 2.0));
+    let trap_at = world.squads[i]
+        .trap
+        .and_then(|t| world.tuning.traps.get(t))
+        .map(|t| pt(t.at));
     let squad = &mut world.squads[i];
     squad.shown = squad.shown.saturating_sub(1);
+    squad.shout_wait = squad.shout_wait.saturating_sub(1);
+    for m in &mut squad.members {
+        m.throw_wait = m.throw_wait.saturating_sub(1);
+    }
     let doing = squad.doing;
+    let spot = spot_at(&squads, squad.plan.spot);
     let (goal, speed) = match doing {
-        Doing::Hold => (spot_at(&squads, squad.plan.spot), squads.walk),
-        Doing::Trap => (pt(world.tuning.boulders.pile), squads.walk * 1.4),
+        Doing::Hold => (spot, squads.walk),
+        Doing::Trap => (trap_at.unwrap_or(spot), squads.walk * 1.4),
+        // Close to throwing range of the quarry, no nearer.
+        Doing::Fight => match (fight_at, squad.center()) {
+            (Some(q), Some(head)) if q.distance(head) > yd(squads.fight_range * 0.8) => (
+                q + (head - q).normalized() * yd(squads.fight_range * 0.8),
+                squads.walk,
+            ),
+            (_, Some(head)) => (head, squads.walk),
+            _ => (spot, squads.walk),
+        },
         Doing::Flee | Doing::Home => (valley.home(), squads.flee),
     };
     for (slot, m) in squad
@@ -321,20 +488,75 @@ fn step_squad(world: &mut World, i: usize, events: &mut Vec<Event>) {
         squad.doing = Doing::Home;
         events.push(Event::SquadHome { squad: id });
     }
-    if doing == Doing::Trap {
-        let crew = world.tuning.boulders.crew as usize;
-        let reach = yd(world.tuning.boulders.reach);
-        let pile = pt(world.tuning.boulders.pile);
-        let squad = &world.squads[i];
-        let at_pile = squad
-            .members
-            .iter()
-            .filter(|m| m.alive && m.on_field && m.pos.distance(pile) <= reach)
-            .count();
-        if at_pile >= crew && world.boulders.ready() {
-            boulders::heave(world, id, events);
+    if doing == Doing::Trap
+        && let Some(t) = world.squads[i].trap
+        && let Some(row) = world.tuning.traps.get(t)
+    {
+        let at = pt(row.at);
+        let reach = yd(row.reach);
+        let at_trap = world.squads[i]
+            .on_field()
+            .filter(|m| m.pos.distance(at) <= reach)
+            .count() as u32;
+        if at_trap >= row.crew && world.traps[t].ready() {
+            traps::heave(world, t, id, events);
         }
     }
+    if doing == Doing::Fight {
+        throw(world, i, events);
+    }
+}
+
+/// Each member in range of the nearest predator, with a spear and no wait,
+/// throws.
+fn throw(world: &mut World, i: usize, events: &mut Vec<Event>) {
+    let range = yd(world.tuning.squads.fight_range);
+    let gap = steps(world.tuning.squads.throw_gap);
+    let speed = yd(world.tuning.player.throw_speed);
+    let predators = world.predators();
+    let id = world.squads[i].id;
+    for m in world.squads[i].members.iter_mut() {
+        if !(m.alive && m.on_field && m.spears > 0 && m.throw_wait == 0) {
+            continue;
+        }
+        let Some(q) = predators
+            .iter()
+            .filter(|p| p.distance(m.pos) <= range)
+            .min_by(|a, b| a.distance(m.pos).total_cmp(&b.distance(m.pos)))
+        else {
+            continue;
+        };
+        let way = (*q - m.pos).normalized();
+        m.spears -= 1;
+        m.throw_wait = gap;
+        world.spears.flying.push(Flying {
+            pos: m.pos + way * (RADIUS + 1.0),
+            vel: way * speed,
+            left: range * 1.3,
+        });
+        events.push(Event::SquadThrew {
+            squad: id,
+            member: m.id,
+        });
+    }
+}
+
+/// The squad shouts: a loud noise at it that draws a predator.
+fn shout(world: &mut World, i: usize, rule: usize, events: &mut Vec<Event>) {
+    let t = world.tuning.squads.clone();
+    let squad = &mut world.squads[i];
+    let Some(at) = squad.center() else { return };
+    squad.shout_wait = steps(t.shout_gap);
+    squad.rule = Some(rule);
+    squad.shown = steps(t.show_rule);
+    let id = squad.id;
+    world.noises.world(at, t.shout, NoiseKind::Shout);
+    events.push(Event::RuleFired {
+        squad: id,
+        rule,
+        then: Then::Shout,
+    });
+    events.push(Event::Shout { squad: id });
 }
 
 /// A member struck by a predator dies.
@@ -342,6 +564,11 @@ pub fn kill_member(world: &mut World, id: u32, events: &mut Vec<Event>) {
     for squad in &mut world.squads {
         if let Some(m) = squad.members.iter_mut().find(|m| m.id == id && m.alive) {
             m.alive = false;
+            // Its spears fall where it fell.
+            for _ in 0..m.spears {
+                world.spears.ground.push(m.pos);
+            }
+            m.spears = 0;
             events.push(Event::MemberKilled {
                 squad: squad.id,
                 member: id,

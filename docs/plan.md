@@ -4,7 +4,7 @@ The milestones are in `design.md`. This is where the work stands.
 
 ## Status, 2026-12-12
 
-**M1, the ravine hunt, is built and its checks pass headless. Nobody has played it yet:** the owner plays it on Monday 2026-12-14 at the earliest. M2, plans, is next.
+**M1, the ravine hunt, and M2, plans, are built and their checks pass headless. Nobody has played either yet:** the owner plays them on Monday 2026-12-14 at the earliest. M3 is next.
 
 The project was made from the engine's template by hand: the engine's `cargo new-game` could not build on the agent's machine, which has no ALSA, so `template/` was filled as `crates/ship/src/new_game.rs` fills it.
 
@@ -15,11 +15,23 @@ What M1 has, by module (AGENTS.md lists them):
 - `dinos.rs`: one state machine for both species, from Backwater's animals: graze or patrol, alert, flee, chase, telegraph, lunge, recover, stunned, dead. The raptor goes for the player unless a villager is much nearer (`prefer_player`). A badly hurt raptor runs when its stun ends.
 - `noise.rs`: Backwater's noise, with the horn and the boulders as kinds. A duckbill that takes flight stampedes, and the herd goes with it.
 - `squads.rs`: the rules read top-down every step; the first that holds and can be done is acted on. Spring trap sends the crew to the pile; flee runs home and out of the hunt. One hit kills a villager. When the player goes down every squad runs.
-- `boulders.rs`: the trap. The crew heaves (0.5 s), the boulders fall (0.6 s) and hit everything in the zone on the ravine floor: a dinosaur takes 5 harm and is stunned 4.5 s, a villager dies, the player takes 1.
+- `boulders.rs` (now `traps.rs`, M2): the trap. The crew heaves (0.5 s), the boulders fall (0.6 s) and hit everything in the zone on the ravine floor: a dinosaur takes 5 harm and is stunned 4.5 s, a villager dies, the player takes 1.
 - `scenarios.rs`: `plan`, `hunt`, `ravine`, `herd`, `duel` and `empty`.
 - `lib.rs`: the phases (plan, hunt, won, rout, over), the step's order, what a raptor that lives carries into the next hunt (its health, healed by `heal`, its spears, and `wary` per hunt it was hurt in), and the per-step check: everything in the valley, no lunge without its telegraph, every spear accounted for.
 
 The M1 checks, in `tests/`: the horn springs the trap on the raptor behind the player (`trap.rs`); the top rule decides, flee-when-near above trap-on-horn and the other way round (`trap.rs`); the raptor goes for the player before a villager (`dinos.rs`); a thrown spear stays in a fleeing duckbill (`dinos.rs`); the lunge comes after its telegraph, in a test and in the per-step check under random input (`dinos.rs`, `world.rs`); a played lure from the plan screen's defaults wins the hunt in about 21 seconds (`hunt.rs`); going down loses the hunt and routs the squad, and a raptor that lives keeps its wounds and spears and is warier (`hunt.rs`); determinism, restore and fuzzing from four starts (`world.rs`). `tests/shots.rs`, ignored by default, writes pictures to `out/`.
+
+What M2 adds:
+
+- `squads.rs`: three squads from `[[squads.roster]]`: Oru (2) on the Lip, Teska (3) on the Gap top, Bram (2) on the Pasture edge, three rule slots each. New conditions: a predator within N yards and closing (`approach_N`), a predator under N percent of its health (`wounded_N`), the squad has lost a member (`lost`). New actions: fight (each member throws its own two spears at the nearest predator in 14 yards; real spears that stick, drop and can be picked up) and shout (a loud noise that draws a predator to the squad, once every 4 s).
+- `traps.rs`: the traps are a list, `[[traps]]`. The boulders as before, and a deadfall: a log over a new gap in a rock wall north of the pasture, crew 3, quick (0.2 s heave, 0.2 s fall), 2 harm and a 7 s stun. A squad springs the nearest ready trap within 20 yards of its spot that its living members can crew, so a squad of two cannot spring the deadfall, and Teska's squad cannot once it loses one.
+- `valley.rs`: rocks and bare floors are lists; the wall with its gap is two more rocks.
+- `plan.rs`: tabs for the three squads (or 1 to 3), the spot, three rules, Start. Shift with up or down moves a rule up or down the list. The mouse picks a tab, steps a value (left half back, right half on) and stands the squad on a spot by a click on the map in the corner. A line under the tabs says which traps the squad can spring from its spot.
+- `dinos.rs`: a predator that hears a shout while grazing runs to it, and hunts what it finds there.
+- `scenarios.rs`: `gap`, the player south of the gap with the raptor behind and Teska's squad above.
+- `camera.rs`, `hud.rs`: a line per squad in the HUD, and the camera can go up by the HUD's height so the gap's top is not under it.
+
+The M2 checks, in `tests/plans.rs`: the hunt has the three squads of the plan on their spots; only the squad of three springs the deadfall, and not after it loses one; the deadfall pins the raptor in the gap as the player runs through; `approach` fires for a predator closing and not for one going away; a squad fights a wounded raptor with its own spears and the spear count holds; a shout draws a grazing raptor; the plan screen moves a rule and the hunt follows it; a click on the map moves a squad. The fuzzing also starts from `gap` (`world.rs`). The played lure of M1 still wins with all three squads out.
 
 Not checked: how any of it feels. Nothing has been played, and `cargo sim`, `cargo play` and `cargo lint` were not run (no ALSA on the agent's machine).
 
@@ -36,12 +48,17 @@ Picked by the agent on 2026-12-12 for the open questions of `design.md`, pending
 - **Controls:** WASD or arrows move, Space held sprints, X dodges, Shift blows the horn, the left button thrusts and the right throws at the pointer. Spears are picked up by walking over them, so `b` is free for the dodge. The design's proposal had `a` for the dodge and `b` for pick up; both are one line each in `player.rs` to swap.
 - **The boulders** drop on a rect of the ravine floor (`[boulders] zone`) after the heave and the fall, instead of rolling down a line. They hit everything under them, the player and villagers included, so where the player stands when they blow the horn matters.
 - **The raptor's attention:** it turns from the player to a villager only when the villager is nearer than 0.4 of the player's distance (`prefer_player`).
+- **M2's squads and traps:** three squads (2, 3 and 2), three rule slots, a deadfall that takes three, and their default plans above; all in `tuning.toml`. Teska's default is "a predator within 15 yards: spring trap", which `near = [10, 15, 20, 30]` added 15 yards for.
+- **Dragging rules:** Shift with up or down moves a rule, and a click steps a value; dragging rows with the mouse is not in. The slow-motion pause is not in either, as for M1.
+- **Fight and shout:** villagers carry two spears each and throw them at the player's throwing speed; their spears count with the player's. A shout is 40 yards loud. A dinosaur-species condition waits for M6, when there is more than one predator; bait waits for M3.
 - **Wounds between hunts:** in M1 a "day" is one hunt. A raptor that lives heals a third of its health and keeps the spears in it, and its rings widen by a quarter for each hunt it was hurt in, up to double.
 
 ## Tuning notes from the headless runs
 
 - In the played lure the player sprints out of stamina just after the horn and walks back to the stunned raptor; at 3 s of stun it had woken up before the player reached it, so the stun is 4.5 s. Worth watching in play.
 - The raptor in the ravine rides the north wall in some runs; the ravine is 12 yards wide.
+
+- M2: the deadfall's zone is the gap and four yards north of it; Teska's squad stands five yards above that. A player who stops in the gap's mouth is under the log.
 
 ## Notes for the next session
 

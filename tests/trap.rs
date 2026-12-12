@@ -29,9 +29,7 @@ fn lure_through(world: &mut World, horn_at: f32) -> Vec<Event> {
             ..Input::NONE
         };
         let events = common::step(world, input);
-        let landed = events
-            .iter()
-            .any(|e| matches!(e, Event::BouldersLanded { .. }));
+        let landed = events.iter().any(|e| matches!(e, Event::TrapLanded { .. }));
         all.extend(events);
         if landed {
             return all;
@@ -47,10 +45,11 @@ fn the_horn_springs_the_trap_on_the_raptor_behind_the_player() {
     let landed = events
         .iter()
         .find_map(|e| match e {
-            Event::BouldersLanded {
+            Event::TrapLanded {
                 dinos,
                 player,
                 members,
+                ..
             } => Some((*dinos, *player, *members)),
             _ => None,
         })
@@ -65,7 +64,7 @@ fn the_horn_springs_the_trap_on_the_raptor_behind_the_player() {
     );
     assert_eq!(landed, (1, false, 0), "the raptor alone under the boulders");
     let row = world.tuning.species.raptor.clone();
-    assert_eq!(r.health, row.health - world.tuning.boulders.harm);
+    assert_eq!(r.health, row.health - world.tuning.traps[0].harm);
     assert_eq!(r.state, State::Stunned);
     assert!(events.iter().any(|e| matches!(
         e,
@@ -189,7 +188,7 @@ fn a_squad_that_flees_runs_home_and_leaves_the_hunt() {
         "home or caught on the way: {:?}",
         world.squads[0].doing
     );
-    assert!(world.boulders.ready(), "nobody sprang the trap");
+    assert!(world.traps[0].ready(), "nobody sprang the trap");
 }
 
 /// The trap hits whatever is under it when it lands: the player who stands
@@ -200,7 +199,7 @@ fn the_boulders_hit_the_player_who_stands_under_them() {
     let mut world = common::world("ravine");
     world.dinos.clear();
     world.count_spears();
-    let zone = dino::rect_of(world.tuning.boulders.zone);
+    let zone = dino::rect_of(world.tuning.traps[0].zone);
     world.player.pos = zone.center();
     let events = common::step(
         &mut world,
@@ -220,10 +219,10 @@ fn the_boulders_hit_the_player_who_stands_under_them() {
     assert!(
         events
             .iter()
-            .any(|e| matches!(e, Event::BouldersLanded { player: true, .. }))
+            .any(|e| matches!(e, Event::TrapLanded { player: true, .. }))
     );
     assert_eq!(
         world.player.health,
-        world.tuning.player.health - world.tuning.boulders.harm_player
+        world.tuning.player.health - world.tuning.traps[0].harm_player
     );
 }

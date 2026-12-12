@@ -36,7 +36,7 @@ fn the_game_opens_on_the_plan_screen_and_enter_starts_the_hunt() {
             .iter()
             .any(|e| matches!(e, dino::Event::HuntStarted { hunt: 1 }))
     );
-    assert_eq!(world.squads.len(), 1);
+    assert_eq!(world.squads.len(), world.tuning.squads.roster.len());
     assert_eq!(world.dinos.len() as u32, world.tuning.hunt.herd + 1);
 }
 
@@ -97,4 +97,5 @@ fn random_input_never_breaks_a_rule() {
     fuzz_from("hunt", 11);
     fuzz_from("duel", 13);
     fuzz_from("ravine", 17);
+    fuzz_from("gap", 19);
 }

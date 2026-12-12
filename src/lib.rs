@@ -1,7 +1,7 @@
 //! Clanker Dino: a primitive dinosaur hunt, planned before and fought by hand
-//! (docs/design.md). M1 is one hunt in one valley: the player with spears and a
-//! horn, a duckbill herd, a raptor, boulders over a ravine and one squad of two
-//! with two rules (docs/plan.md).
+//! (docs/design.md). One hunt in one valley: the player with spears and a horn,
+//! a duckbill herd, a raptor, two traps and three squads following the rules
+//! the player set on the plan screen (docs/plan.md, M1 and M2).
 //!
 //! The world is in pixels, 4 to a yard; `tuning.toml` is in yards and seconds,
 //! and `yd` and `steps` turn them into the world's units. Each system is a
@@ -11,7 +11,6 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-pub mod boulders;
 pub mod camera;
 pub mod dinos;
 pub mod hud;
@@ -20,15 +19,16 @@ pub mod plan;
 pub mod player;
 pub mod scenarios;
 pub mod squads;
+pub mod traps;
 pub mod valley;
 
-use boulders::{Boulders, BouldersTuning};
 use camera::CameraTuning;
 use dinos::{Dino, Species, SpeciesTable};
 use noise::{NoiseKind, NoiseTuning, Noises};
 use plan::Plan;
 use player::{Player, PlayerTuning, Spears};
 use squads::{Squad, SquadsTuning};
+use traps::{Trap, TrapTuning};
 use valley::ValleyTuning;
 
 /// Pixels a yard.
@@ -74,7 +74,7 @@ pub struct Tuning {
     pub noise: NoiseTuning,
     pub camera: CameraTuning,
     pub valley: ValleyTuning,
-    pub boulders: BouldersTuning,
+    pub traps: Vec<TrapTuning>,
     pub squads: SquadsTuning,
     pub hunt: HuntTuning,
     pub species: SpeciesTable,
@@ -106,7 +106,7 @@ pub struct HuntTuning {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Phase {
-    /// The plan screen: where the squad stands and its two rules.
+    /// The plan screen: where each squad stands and its rules.
     Plan,
     Hunt,
     /// The raptor is dead: a moment, then the hunt is won.
@@ -178,11 +178,20 @@ pub enum Event {
     },
     TrapSprung {
         squad: u32,
+        trap: usize,
     },
-    BouldersLanded {
+    TrapLanded {
+        trap: usize,
         dinos: u32,
         player: bool,
         members: u32,
+    },
+    SquadThrew {
+        squad: u32,
+        member: u32,
+    },
+    Shout {
+        squad: u32,
     },
     MemberKilled {
         squad: u32,
@@ -207,7 +216,8 @@ pub struct World {
     pub spears: Spears,
     pub dinos: Vec<Dino>,
     pub squads: Vec<Squad>,
-    pub boulders: Boulders,
+    /// The traps, as `[[traps]]` lists them.
+    pub traps: Vec<Trap>,
     pub noises: Noises,
     /// The view's top-left, and the same in whole pixels.
     pub view: Vec2,
@@ -233,6 +243,7 @@ impl World {
         start: &str,
     ) -> World {
         let plan = plan.unwrap_or_else(|| Plan::new(&tuning.squads));
+        let traps = traps::fresh(&tuning.traps);
         let player = Player::new(pt(tuning.valley.start), &tuning.player);
         let mut world = World {
             rng: Rng::new(seed),
@@ -244,7 +255,7 @@ impl World {
             spears: Spears::default(),
             dinos: Vec::new(),
             squads: Vec::new(),
-            boulders: Boulders::new(),
+            traps,
             noises: Noises::default(),
             view: Vec2::ZERO,
             camera: Vec2::ZERO,
@@ -262,7 +273,7 @@ impl World {
     }
 
     /// Starts a hunt from the plan: the valley as `hunt` sets it, with the
-    /// plan's squad and what the last hunt left in the raptor.
+    /// plan's squads and what the last hunt left in the raptor.
     pub fn start_hunt(&mut self, events: &mut Vec<Event>) {
         let seed = u64::from(self.rng.u32()) | (u64::from(self.rng.u32()) << 32);
         let carry = self.carry.clone();
@@ -287,6 +298,12 @@ impl World {
             + self.spears.ground.len() as u32
             + self.spears.flying.len() as u32
             + self.dinos.iter().map(|d| d.spears).sum::<u32>()
+            + self
+                .squads
+                .iter()
+                .flat_map(|s| s.members.iter())
+                .map(|m| m.spears)
+                .sum::<u32>()
     }
 
     pub fn row(&self, species: Species) -> &dinos::SpeciesTuning {
@@ -321,7 +338,7 @@ impl World {
             player::step(self, input, pressed, events);
         }
         squads::step(self, events);
-        boulders::step(self, events);
+        traps::step(self, events);
         self.step_dinos(events);
         player::step_spears(self, events);
         camera::follow(self, input);
@@ -466,7 +483,7 @@ impl Game for World {
         self.noises.begin_step(&self.tuning.noise);
         match self.phase {
             Phase::Plan => {
-                if plan::step(self, &pressed) {
+                if plan::step(self, input, &pressed) {
                     self.start_hunt(events);
                 }
             }
@@ -491,7 +508,7 @@ impl Game for World {
         }
         d.camera(self.camera);
         valley::draw(&self.tuning.valley, d);
-        boulders::draw(self, d);
+        traps::draw(self, d);
         noise::draw(&self.noises, &self.tuning.noise, d);
         player::draw_spears(&self.spears, d);
         for dino in &self.dinos {

@@ -37,7 +37,7 @@ fn lure(world: &mut World, trace: bool) -> Option<u32> {
         step = match step {
             Step::Find if hunting && r.target.is_some() => Step::Mouth,
             Step::Mouth if me.distance(mouth) < yd(2.0) => Step::Through,
-            Step::Through if world.boulders.stage == dino::boulders::Stage::Spent => Step::Finish,
+            Step::Through if world.traps[0].stage == dino::traps::Stage::Spent => Step::Finish,
             s => s,
         };
         let mut input = match step {

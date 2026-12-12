@@ -1,5 +1,6 @@
 //! The camera follows the player, leans toward where they aim, and never
-//! shows past the valley's edge.
+//! shows past the valley's edge, but for the top: it can go up by the HUD's
+//! height, so nothing at the valley's north edge is under it.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -25,9 +26,10 @@ fn target(world: &World, input: Option<&Input>) -> Vec2 {
         center = center + (at - center) * world.tuning.camera.lean;
     }
     let b = world.tuning.valley.bounds();
+    let top = b.y - crate::hud::height(world);
     vec2(
         (center.x - w / 2.0).clamp(b.x, (b.right() - w).max(b.x)),
-        (center.y - h / 2.0).clamp(b.y, (b.bottom() - h).max(b.y)),
+        (center.y - h / 2.0).clamp(top, (b.bottom() - h).max(top)),
     )
 }
 

@@ -6,13 +6,18 @@ use engine::prelude::*;
 use crate::squads::Doing;
 use crate::{Phase, World};
 
+/// The HUD's bar: a line for each squad, two at least.
+pub fn height(world: &World) -> f32 {
+    4.0 + world.squads.len().max(2) as f32 * 10.0
+}
+
 pub fn draw(world: &World, d: &mut DrawList) {
     let ink = Color::hex(0xe8e0c8);
     let dim = Color::hex(0x8a8670);
     let p = &world.player;
     let t = &world.tuning.player;
     d.rect(
-        Rect::new(0.0, 0.0, 640.0, 20.0),
+        Rect::new(0.0, 0.0, 640.0, height(world)),
         Color::hex(0x101810).with_alpha(150),
     )
     .tag("hud", 0);
@@ -47,7 +52,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
     for (n, squad) in world.squads.iter().enumerate() {
         let doing = match squad.doing {
             Doing::Hold => "holding",
-            Doing::Trap => "to the boulders",
+            Doing::Trap => "to the trap",
+            Doing::Fight => "fighting",
             Doing::Flee => "running home",
             Doing::Home => "home",
         };
@@ -58,7 +64,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
             squad.members.len(),
             doing
         );
-        d.text(vec2(430.0, 6.0 + n as f32 * 10.0), text, ink)
+        d.text(vec2(420.0, 4.0 + n as f32 * 10.0), text, ink)
             .tag("squad_status", squad.id);
     }
     let banner = match world.phase {

@@ -12,7 +12,9 @@ v0.3, dated today, and commits nothing. -->
 ## Gameplay
 
 - The first hunt: a valley with a ravine, a duckbill herd and a raptor. Lure the raptor into the ravine and blow the horn, and Oru's squad on the lip brings the boulders down on it.
-- Plan the hunt first: where the squad stands, and two rules that say what it does and when.
+- Plan the hunt first: where each of three squads stands, and three rules each that say what it does and when, in order.
+- A second trap: a log over a gap north of the pasture that takes a squad of three to lever off.
+- Squads can fight with their own spears, shout to draw a predator, or run when they lose one.
 - Spears are thrust and thrown, stick in what they hit, and are picked up off the ground or the carcass.
 - A raptor that gets away keeps its wounds and your spears, and is warier next time.
 

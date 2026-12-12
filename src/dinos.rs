@@ -152,6 +152,8 @@ pub struct Dino {
     /// Where it is walking to while grazing, and the steps it waits there.
     pub goal: Vec2,
     pub wait: u32,
+    /// Where it was a step ago, so a squad can tell it is closing.
+    pub last: Vec2,
 }
 
 impl Dino {
@@ -174,6 +176,7 @@ impl Dino {
             landed: false,
             goal: pos,
             wait: 0,
+            last: pos,
         }
     }
 
@@ -340,6 +343,7 @@ pub fn step(
     ctx: &Ctx,
     events: &mut Vec<Event>,
 ) -> Option<Strike> {
+    dino.last = dino.pos;
     if !dino.alive() {
         return None;
     }
@@ -624,6 +628,15 @@ fn predator(
                 dino.begin(next, steps(row.alert_time), events);
                 return None;
             }
+            // A shout draws it: it goes to see, and hunts what it finds there.
+            if let Some((s, p, NoiseKind::Shout)) = other
+                && s >= ctx.noise.clear
+            {
+                dino.focus = p;
+                dino.target = None;
+                dino.begin(State::Chase, 1, events);
+                return None;
+            }
             if let Some((s, p, _)) = other
                 && s >= ctx.noise.clear
             {
@@ -681,7 +694,7 @@ pub fn hurt(
     false
 }
 
-/// Boulders landed on it from `from`: harm, then stunned where it stands.
+/// A trap landed on it from `from`: harm, then stunned where it stands.
 pub fn crush(
     dino: &mut Dino,
     row: &SpeciesTuning,

@@ -3,9 +3,11 @@
 //! wants them.
 //!
 //! - `plan`: the plan screen, then the hunt.
-//! - `hunt`: the hunt with the plan's squad, the herd and the raptor.
+//! - `hunt`: the hunt with the plan's squads, the herd and the raptor.
 //! - `ravine`: the player in the ravine's west end with the raptor chasing,
-//!   and the squad on its spot, for the trap.
+//!   and the first squad on its spot, for the boulders.
+//! - `gap`: the player south of the gap with the raptor chasing, and the
+//!   second squad on its spot above, for the deadfall.
 //! - `herd`: the player and the herd alone.
 //! - `duel`: the player and the raptor alone, the raptor hunting.
 //! - `empty`: the player alone in the valley.
@@ -16,7 +18,7 @@ use crate::dinos::{Dino, Species, State, Target};
 use crate::squads::Squad;
 use crate::{Phase, World, pt, yd};
 
-pub const NAMES: [&str; 6] = ["plan", "hunt", "ravine", "herd", "duel", "empty"];
+pub const NAMES: [&str; 7] = ["plan", "hunt", "ravine", "gap", "herd", "duel", "empty"];
 
 pub fn setup(world: &mut World, start: &str) {
     match start {
@@ -25,10 +27,21 @@ pub fn setup(world: &mut World, start: &str) {
         }
         "ravine" => {
             world.phase = Phase::Hunt;
-            add_squad(world);
+            add_squad(world, 0);
             world.player.pos = pt([130.0, 66.0]);
             world.player.aim = 0.0;
             let raptor = add_raptor(world, pt([112.0, 66.0]), 0.0);
+            let d = &mut world.dinos[raptor];
+            d.state = State::Chase;
+            d.target = Some(Target::Player);
+            d.focus = world.player.pos;
+        }
+        "gap" => {
+            world.phase = Phase::Hunt;
+            add_squad(world, 1);
+            world.player.pos = pt([53.0, 32.0]);
+            world.player.aim = -std::f32::consts::FRAC_PI_2;
+            let raptor = add_raptor(world, pt([53.0, 48.0]), -std::f32::consts::FRAC_PI_2);
             let d = &mut world.dinos[raptor];
             d.state = State::Chase;
             d.target = Some(Target::Player);
@@ -58,7 +71,7 @@ pub fn setup(world: &mut World, start: &str) {
 }
 
 /// The hunt: the herd at pasture, the raptor at its den with what the last
-/// hunt left in it, and the plan's squad on its spot.
+/// hunt left in it, and every squad of the plan on its spot.
 fn hunt(world: &mut World) {
     world.phase = Phase::Hunt;
     add_herd(world);
@@ -73,7 +86,9 @@ fn hunt(world: &mut World) {
         d.spears = carry.raptor_spears;
     }
     d.wary = (t.wary * carry.raptor_scars as f32).min(t.wary_most);
-    add_squad(world);
+    for n in 0..world.plan.squads.len() {
+        add_squad(world, n);
+    }
 }
 
 fn add_herd(world: &mut World) {
@@ -101,17 +116,14 @@ fn add_raptor(world: &mut World, pos: Vec2, heading: f32) -> usize {
     world.dinos.len() - 1
 }
 
-fn add_squad(world: &mut World) {
-    let id = world.ids.next_id();
-    let leader = world
-        .tuning
-        .squads
-        .leaders
-        .first()
-        .cloned()
-        .unwrap_or_else(|| "Squad".to_string());
-    let plan = world.plan.squad.clone();
+/// The roster's squad `n`, with the plan's rules for it, on its spot.
+fn add_squad(world: &mut World, n: usize) {
     let tuning = world.tuning.squads.clone();
-    let squad = Squad::new(id, leader, plan, &tuning, &mut world.ids);
+    let (Some(roster), Some(plan)) = (tuning.roster.get(n), world.plan.squads.get(n)) else {
+        return;
+    };
+    let plan = plan.clone();
+    let id = world.ids.next_id();
+    let squad = Squad::new(id, roster, plan, &tuning, &mut world.ids);
     world.squads.push(squad);
 }

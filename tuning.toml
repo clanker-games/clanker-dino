@@ -5,7 +5,7 @@
 
 bg_color = "#1c2418"
 # Where the game starts: plan (the plan screen, then the hunt), or a scenario
-# for tuning and tests (src/scenarios.rs): hunt, ravine, herd, duel or empty.
+# for tuning and tests (src/scenarios.rs): hunt, ravine, gap, herd, duel or empty.
 start = "plan"
 # Every dinosaur's rings and every squad's rules over the view, while tuning.
 # Always in the debug layer, which `cargo sim ... --overlay` shows.
@@ -71,15 +71,22 @@ lean = 0.15
 # The part of the way to where it should be that the view goes each step.
 follow = 0.2
 
-# The one region of M1: a valley with a ravine, a pasture west of it and the
-# village's trail at the south-west corner (design, M1). Rects are x, y, w, h.
+# The one region: a valley with a ravine, a pasture west of it, a gap in a
+# rock wall north of the pasture, and the village's trail at the south-west
+# corner (design, M1 and M2). Rects are x, y, w, h.
 [valley]
 width = 240.0
 height = 135.0
-# The ravine's floor and the rock that walls it north and south.
-floor = [118.0, 60.0, 80.0, 12.0]
-north_rock = [118.0, 53.0, 80.0, 7.0]
-south_rock = [118.0, 72.0, 80.0, 7.0]
+# Ground worn bare: the ravine's floor and the gap's.
+floors = [[118.0, 60.0, 80.0, 12.0], [50.0, 15.0, 6.0, 9.0]]
+# Rock nobody walks through: the ravine's north and south walls, then the wall
+# north of the pasture with its gap at x 50 to 56.
+rocks = [
+    [118.0, 53.0, 80.0, 7.0],
+    [118.0, 72.0, 80.0, 7.0],
+    [22.0, 16.0, 28.0, 7.0],
+    [56.0, 16.0, 28.0, 7.0],
+]
 # Where the player starts the hunt, and where a squad that flees runs to.
 start = [40.0, 110.0]
 home = [6.0, 128.0]
@@ -89,51 +96,104 @@ pasture_radius = 22.0
 # Where the raptor starts, on the pasture's east edge.
 den = [96.0, 66.0]
 
-# The boulders on the ravine's north lip (design, "Traps").
-[boulders]
-# The pile, on the lip; the squad springs it from within `reach`.
-pile = [158.0, 50.0]
+# The traps: part of the valley, free, each sprung once a hunt by a squad
+# (design, "Traps"). `at` is where the crew pushes, from within `reach`;
+# `crew` is the living members it takes, so a smaller squad cannot spring it.
+# Everything in `zone` when it lands is hit: a dinosaur takes `harm` and is
+# stunned `stun` seconds, a villager dies, the player takes `harm_player`.
+[[traps]]
+name = "boulders"
+kind = "boulders"
+# The pile on the ravine's north lip.
+at = [158.0, 50.0]
 reach = 6.0
-# Members it takes to push the pile over. A squad with fewer cannot.
 crew = 2
-# The heave before the boulders go, and their fall to the floor.
 heave = 0.5
 fall = 0.6
-# What they hit: everything in this rect of the floor when they land.
 zone = [148.0, 58.0, 20.0, 15.0]
 harm = 5
-# The player caught under them is hurt this much: you decided where to stand.
 harm_player = 1
 stun = 4.5
 noise = 45.0
 count = 5
 
-# The squads' places on the plan screen, and what the rules read.
+[[traps]]
+name = "deadfall"
+kind = "log"
+# A log propped over the gap; it takes three to lever it off.
+at = [53.0, 12.0]
+reach = 5.0
+crew = 3
+heave = 0.2
+fall = 0.2
+zone = [48.0, 13.0, 10.0, 12.0]
+harm = 2
+harm_player = 1
+stun = 7.0
+noise = 30.0
+count = 1
+
+# The squads, where they can stand, and what their rules read.
 [squads]
 spots = [
     { name = "Lip", at = [158.0, 46.0] },
     { name = "Ridge", at = [150.0, 34.0] },
     { name = "Pasture edge", at = [92.0, 36.0] },
+    { name = "Gap top", at = [53.0, 8.0] },
 ]
-# The distances "a predator within" can name on the plan screen.
-near = [10.0, 20.0, 30.0]
+# The distances "a predator within" and "a predator closing within" can name.
+near = [10.0, 15.0, 20.0, 30.0]
+# The health "the predator is below" can name, in percent.
+wounded = [50]
 walk = 7.0
 flee = 11.0
-# Members a squad starts with in M1. One hit kills a member.
-members = 2
-# Leaders' names, the first for the first squad.
-leaders = ["Oru", "Teska", "Bram"]
+# Rule slots a squad has on the plan screen.
+slots = 3
+# A squad springs the nearest ready trap within this many yards of its spot
+# that it has the crew for.
+trap_range = 20.0
+# A squad that fights throws its own spears at the nearest predator in range:
+# spears a member carries, how far, and the time between one member's throws.
+spears = 2
+fight_range = 14.0
+throw_gap = 1.2
+# A shout: a loud noise at the squad that draws a predator to it; once a gap.
+shout = 40.0
+shout_gap = 4.0
 # A squad whose rule fires shows it over its head this long.
 show_rule = 1.2
 
-# The squad the plan screen starts with, and that `start = "hunt"` uses.
-# `when` is never, horn or near_N (N one of `near`); `then` is hold, trap or flee.
-[squads.default]
-spot = 0
-rules = [
+# The village's squads, in order: their leader, members and the plan the plan
+# screen starts with. `when` is never, horn, near_N, approach_N (a predator
+# within N yards and closing), wounded_N (a predator under N percent health)
+# or lost (the squad has lost a member). `then` is hold, trap, fight, shout or
+# flee. One hit kills a member.
+[[squads.roster]]
+leader = "Oru"
+members = 2
+plan = { spot = 0, rules = [
     { when = "horn", then = "trap" },
     { when = "near_10", then = "flee" },
-]
+    { when = "never", then = "hold" },
+] }
+
+[[squads.roster]]
+leader = "Teska"
+members = 3
+plan = { spot = 3, rules = [
+    { when = "near_15", then = "trap" },
+    { when = "lost", then = "flee" },
+    { when = "never", then = "hold" },
+] }
+
+[[squads.roster]]
+leader = "Bram"
+members = 2
+plan = { spot = 2, rules = [
+    { when = "wounded_50", then = "fight" },
+    { when = "near_10", then = "flee" },
+    { when = "never", then = "hold" },
+] }
 
 [hunt]
 # Duckbills in the herd.

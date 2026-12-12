@@ -46,10 +46,7 @@ fn shots() {
         if events.iter().any(|e| matches!(e, Event::TrapSprung { .. })) {
             shot(&world, "sprung");
         }
-        if events
-            .iter()
-            .any(|e| matches!(e, Event::BouldersLanded { .. }))
-        {
+        if events.iter().any(|e| matches!(e, Event::TrapLanded { .. })) {
             shot(&world, "landed");
             let _ = n;
             break;
@@ -63,4 +60,39 @@ fn shots() {
         }
     }
     shot(&world, "telegraph");
+
+    // The gap: the run north, the log over the raptor.
+    let mut world = common::world("gap");
+    world.tuning.show_rings = true;
+    let out = dino::pt([53.0, 4.0]);
+    let away = dino::pt([80.0, 4.0]);
+    for _ in 0..60 * 8 {
+        let mut input = if world.player.pos.y > out.y + dino::yd(1.0) {
+            common::toward(&world, out)
+        } else {
+            common::toward(&world, away)
+        };
+        input.a = true;
+        let events = common::step(&mut world, input);
+        if events.iter().any(|e| matches!(e, Event::TrapLanded { .. })) {
+            shot(&world, "deadfall");
+            break;
+        }
+    }
+    // The plan screen on the second squad, and the hunt's first seconds with
+    // all three squads.
+    let mut world = common::world("plan");
+    common::step(
+        &mut world,
+        Input {
+            digit_2: true,
+            ..Input::NONE
+        },
+    );
+    shot(&world, "plan_teska");
+    let mut world = common::world("hunt");
+    world.tuning.show_rings = true;
+    common::hold(&mut world, Input::NONE, 30);
+    world.camera = dino::pt([20.0, 0.0]);
+    shot(&world, "squads");
 }

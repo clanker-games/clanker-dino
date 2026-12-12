@@ -14,14 +14,30 @@ pub fn world(start: &str) -> World {
     World::begin(1, Tuning::default(), Carry::default(), None, start)
 }
 
-/// The world of a scenario with the squad's rules set, as the plan screen
-/// would set them.
+/// The world of a scenario with the first squad's rules set, as the plan
+/// screen would set them.
 pub fn world_with_rules(start: &str, rules: Vec<Rule>, spot: usize) -> World {
+    world_with_squad(start, 0, rules, spot)
+}
+
+/// The world of a scenario with squad `n`'s rules and spot set.
+pub fn world_with_squad(start: &str, n: usize, rules: Vec<Rule>, spot: usize) -> World {
     let tuning = Tuning::default();
     let mut plan = Plan::new(&tuning.squads);
-    plan.squad.rules = rules;
-    plan.squad.spot = spot;
+    plan.squads[n].rules = rules;
+    plan.squads[n].spot = spot;
     World::begin(1, tuning, Carry::default(), Some(plan), start)
+}
+
+/// The tuning row of the trap named `name`, and its place in the list.
+pub fn trap(world: &World, name: &str) -> (usize, dino::traps::TrapTuning) {
+    let i = world
+        .tuning
+        .traps
+        .iter()
+        .position(|t| t.name == name)
+        .unwrap_or_else(|| panic!("no trap named {name}"));
+    (i, world.tuning.traps[i].clone())
 }
 
 /// One step, its events, and the per-step check.

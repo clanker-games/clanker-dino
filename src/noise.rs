@@ -31,8 +31,10 @@ pub enum NoiseKind {
     Stampede,
     /// The player's horn, which squads hear as a signal.
     Horn,
-    /// Boulders landing.
-    Boulders,
+    /// A trap landing.
+    Trap,
+    /// A squad shouting, to draw a dinosaur.
+    Shout,
 }
 
 /// One noise, made this step or the last.
@@ -110,7 +112,7 @@ impl Noises {
         );
     }
 
-    /// A noise that is nobody's, such as boulders landing. Heard this step.
+    /// A noise that is nobody's, such as a trap landing or a squad's shout. Heard this step.
     pub fn world(&mut self, pos: Vec2, loudness: f32, kind: NoiseKind) {
         self.push(
             Noise {
@@ -172,7 +174,8 @@ fn ring_color(kind: NoiseKind) -> Color {
         NoiseKind::Horn => Color::hex(0xf0c850),
         NoiseKind::Stampede => Color::hex(0xa08257),
         NoiseKind::Squeal => Color::hex(0xd4594a),
-        NoiseKind::Boulders => Color::hex(0xb8a890),
+        NoiseKind::Trap => Color::hex(0xb8a890),
+        NoiseKind::Shout => Color::hex(0x8ab8e0),
     }
 }
 
