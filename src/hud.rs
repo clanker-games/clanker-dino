@@ -111,6 +111,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
         } else {
             format!("{}: {}", region.name, region.objective)
         };
+        let w = line.len() as f32 * 8.0 + 8.0;
+        d.round_rect(
+            Rect::new(4.0, 343.0, w, 14.0),
+            3.0,
+            Color::hex(0x101810).with_alpha(150),
+        )
+        .tag("region", r as u32);
         d.text(vec2(8.0, 346.0), line, dim).tag("region", r as u32);
     }
     let banner = match world.phase {

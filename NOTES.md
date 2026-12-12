@@ -28,4 +28,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- Each region looks like its own place: olive grass and gray rock in the ravine, ferns and pools on Fern flats, dark ash and dead trees on Ash ridge, red clay, cracked mud and old bones in the Old basin. Rock has cliff faces and shadows, and ravine floors are bare earth.
+- The village has thatched huts, a fire ring with log seats, drying racks, a tree line round its edge, and carved posts at the gate. Each station has its mat and something beside it: the hunt board's painted hide, the workbench's stump and woodpile, the longhouse's drum.
+- Wood, stone and fiber on the ground have a faint pale ring, so they stand out from the scenery.
+
 ## Fixes

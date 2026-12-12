@@ -20,6 +20,7 @@ pub mod plan;
 pub mod player;
 pub mod regions;
 pub mod scenarios;
+pub mod scenery;
 pub mod squads;
 pub mod stock;
 pub mod traps;
@@ -877,7 +878,9 @@ impl Game for World {
             return;
         }
         d.camera(self.camera);
-        valley::draw(&self.tuning.valley, d);
+        let (w, h) = <World as Game>::CANVAS_SIZE;
+        let view = Rect::new(self.camera.x, self.camera.y, w as f32, h as f32);
+        valley::draw(&self.tuning.valley, view, d);
         regions::draw(self, d);
         traps::draw(self, d);
         stock::draw(self, d);

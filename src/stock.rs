@@ -238,6 +238,17 @@ pub fn draw(world: &World, d: &mut DrawList) {
     for (i, p) in world.pickups.iter().enumerate() {
         let id = i as u32;
         let at = p.pos;
+        // A faint pale ring and a shadow, so a pickup stands out from the
+        // stones and plants of the scenery round it.
+        d.ellipse(at, 5.0, 4.0, Color::hex(0xf0e8c0).with_alpha(45))
+            .tag("pickup", id);
+        d.ellipse(
+            at + vec2(1.0, 1.5),
+            2.8,
+            1.8,
+            Color::hex(0x101410).with_alpha(90),
+        )
+        .tag("pickup", id);
         match p.item {
             Item::Wood => {
                 d.stroke(

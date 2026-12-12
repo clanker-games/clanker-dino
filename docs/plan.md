@@ -4,6 +4,8 @@ The milestones are in `design.md`. This is where the work stands.
 
 ## Status, 2026-12-12
 
+**Art pass (2026-12-12):** each region has a look (`[valley] look`: ravine, flats, ridge, basin) drawn by `scenery.rs`: its own ground, patches, plants and rock with south faces and shadows; the village has thatched huts, a fire ring, racks, props by each station, a tree line and gate posts (no walls, per the design). Gameplay, collision and tuning are unchanged; `tests/scenery.rs` checks the looks differ and stay put.
+
 **All seven milestones are built and their checks pass headless: M1, the ravine hunt, M2, plans, M3, hunts that cost, M4, the village, M5, the world, M6, more dinosaurs, and M7, the big hunts. Nobody has played any of them yet:** the owner plays them on Monday 2026-12-14 at the earliest. What comes next waits on the owner: playing it, the open questions in `design.md` (capture above all), and the tuning notes below.
 
 The project was made from the engine's template by hand: the engine's `cargo new-game` could not build on the agent's machine, which has no ALSA, so `template/` was filled as `crates/ship/src/new_game.rs` fills it.

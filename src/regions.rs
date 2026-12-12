@@ -183,8 +183,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let Some(at) = onward(world) else { return };
     let start = pt(world.tuning.valley.start);
     let mid = at + (start - at) * 0.25;
-    d.stroke(&[at, mid], 10.0, Color::hex(0x6b5a3a).with_alpha(170))
-        .tag("onward", 0);
+    let pal = crate::scenery::palette(world.tuning.valley.look);
+    crate::scenery::trail(d, &[at, mid], 9.0, &pal.trail);
     let next = world.tuning.region_name(world.carry.region + 1);
     let text = format!("to {next}");
     let w = text.len() as f32 * 8.0;

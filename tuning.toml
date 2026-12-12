@@ -99,6 +99,9 @@ pasture_radius = 22.0
 den = [96.0, 66.0]
 # Where the trail on to the next region leaves, once the raptor here is dead.
 onward = [234.0, 118.0]
+# Art only: the region's ground, plants and rock (src/scenery.rs): ravine,
+# flats, ridge or basin.
+look = "ravine"
 
 # The traps: part of the valley, free, each sprung once a hunt by a squad
 # (design, "Traps"). `at` is where the crew pushes, from within `reach`;
@@ -581,6 +584,8 @@ patches = [
 # Open flats, a chute between two long rock walls running north and south
 # through the middle, and a gap in a wall to the south-east.
 [regions.valley]
+# Art only: the region's ground, plants and rock (src/scenery.rs).
+look = "flats"
 width = 240.0
 height = 135.0
 floors = [[107.0, 20.0, 16.0, 60.0], [190.0, 90.0, 6.0, 7.0]]
@@ -669,6 +674,8 @@ patches = [
 
 # A long canyon east and west, and a slot north and south at its east end.
 [regions.valley]
+# Art only: the region's ground, plants and rock (src/scenery.rs).
+look = "ridge"
 width = 240.0
 height = 135.0
 floors = [[30.0, 48.0, 150.0, 14.0], [208.0, 70.0, 8.0, 50.0]]
@@ -761,6 +768,8 @@ patches = [
 ]
 
 [regions.valley]
+# Art only: the region's ground, plants and rock (src/scenery.rs).
+look = "basin"
 width = 240.0
 height = 135.0
 floors = [[140.0, 48.0, 70.0, 40.0]]
