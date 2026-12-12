@@ -23,6 +23,7 @@ pub mod scenarios;
 pub mod scenery;
 pub mod squads;
 pub mod stock;
+pub mod terrain;
 pub mod traps;
 pub mod valley;
 pub mod village;
@@ -811,10 +812,28 @@ impl Game for World {
     /// Shift blows the horn.
     const KEYS: bool = true;
 
-    /// Every file in `assets/`, by its path from that folder,
-    /// embedded with `include_bytes!`. A test fails on a file there that this list
-    /// leaves out. None yet: the art is drawn.
-    const ASSETS: &'static [AssetFile<'static>] = &[];
+    /// Every file in `assets/`, by its path from that folder, embedded with
+    /// `include_bytes!`: the palette, the sprites and the ground maps, which
+    /// `python3 art/make_assets.py` writes. A test (tests/terrain.rs) fails on a
+    /// file there that this list leaves out.
+    const ASSETS: &'static [AssetFile<'static>] = &[
+        AssetFile {
+            name: "palette.txt",
+            bytes: include_bytes!("../assets/palette.txt"),
+        },
+        AssetFile {
+            name: "valley.sprites",
+            bytes: include_bytes!("../assets/valley.sprites"),
+        },
+        AssetFile {
+            name: "village.sprites",
+            bytes: include_bytes!("../assets/village.sprites"),
+        },
+        AssetFile {
+            name: "ground.map",
+            bytes: include_bytes!("../assets/ground.map"),
+        },
+    ];
 
     type Tuning = Tuning;
     type Event = Event;
@@ -880,7 +899,7 @@ impl Game for World {
         d.camera(self.camera);
         let (w, h) = <World as Game>::CANVAS_SIZE;
         let view = Rect::new(self.camera.x, self.camera.y, w as f32, h as f32);
-        valley::draw(&self.tuning.valley, view, d);
+        terrain::draw(self, view, d);
         regions::draw(self, d);
         traps::draw(self, d);
         stock::draw(self, d);

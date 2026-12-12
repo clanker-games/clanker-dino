@@ -280,3 +280,20 @@ fn shots() {
     }
     shot(&world, "tyrant");
 }
+
+/// Every sprite and map of the assets on one sheet, for a person to look at.
+#[test]
+#[ignore]
+fn sheet() {
+    let assets = match engine::assets::Assets::of::<World>() {
+        Ok(assets) => assets,
+        Err(errors) => panic!("the assets do not load:\n{errors}"),
+    };
+    let sheet = engine::assets::asset_sheet(assets).expect("a sheet");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("out");
+    std::fs::create_dir_all(&dir).expect("out/");
+    sheet
+        .image
+        .write_png(dir.join("assets.png"), 1)
+        .expect("a png");
+}

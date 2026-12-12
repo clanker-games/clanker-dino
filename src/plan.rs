@@ -739,8 +739,14 @@ fn draw_map(world: &World, d: &mut DrawList) {
         d.rect(small(floor), Color::hex(0x6e5a40))
             .tag("plan_map", 2);
     }
-    for rock in v.rocks() {
-        d.rect(small(rock), Color::hex(0x8a8478)).tag("plan_map", 3);
+    // The rock as the hunt draws it, worn and bulging (src/terrain.rs).
+    for poly in &crate::terrain::shapes(v).rocks {
+        let points: Vec<Vec2> = poly
+            .iter()
+            .step_by(2)
+            .map(|p| MAP_AT + *p * (MAP_SCALE / crate::YARD))
+            .collect();
+        d.polygon(&points, Color::hex(0x8a8478)).tag("plan_map", 3);
     }
     for (i, t) in world.tuning.traps.iter().enumerate() {
         d.rect_outline(small(rect_of(t.zone)), Color::hex(0xe0a040))

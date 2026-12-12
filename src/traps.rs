@@ -270,29 +270,53 @@ fn land(world: &mut World, trap: usize, t: &TrapTuning, events: &mut Vec<Event>)
 }
 
 fn boulder(d: &mut DrawList, at: Vec2, r: f32, i: u32) {
-    d.circle(at + vec2(1.0, 2.0), r, Color::hex(0x101810).with_alpha(100))
+    d.ellipse(at + vec2(1.5, 2.5), r, r * 0.7, Color::BLACK)
+        .blend(Blend::Darker)
         .tag("boulder", i);
-    d.circle(at, r, Color::hex(0x8a8478)).tag("boulder", i);
-    d.circle(at + vec2(-r * 0.3, -r * 0.3), r * 0.4, Color::hex(0xa8a294))
-        .tag("boulder", i);
+    d.sprite("trap_boulder", at).frame(i % 3).tag("boulder", i);
 }
 
-fn log(d: &mut DrawList, at: Vec2, length: f32, id: u32) {
-    let half = vec2(length / 2.0, 0.0);
-    d.stroke(
-        &[at - half + vec2(1.0, 2.0), at + half + vec2(1.0, 2.0)],
-        6.0,
-        Color::hex(0x101810).with_alpha(100),
-    )
-    .tag("log", id);
-    d.stroke(&[at - half, at + half], 6.0, Color::hex(0x6a4a2a))
+/// The trap's log: the sprite is 11 yards long, as long as the log zones.
+fn log(d: &mut DrawList, at: Vec2, _length: f32, id: u32) {
+    d.ellipse(at + vec2(1.5, 3.0), yd(5.5), 3.0, Color::BLACK)
+        .blend(Blend::Darker)
         .tag("log", id);
-    d.stroke(
-        &[at - half + vec2(0.0, -1.5), at + half + vec2(0.0, -1.5)],
-        1.5,
-        Color::hex(0x8a6a42),
+    d.sprite("trap_log", at).tag("log", id);
+}
+
+/// The pit, covered: earth and branches laid over it, a few leaves.
+fn covered(d: &mut DrawList, zone: Rect, id: u32) {
+    d.rect(zone, Color::hex(0x4a3426).with_alpha(170))
+        .tag("pit", id);
+    let mut k = 0;
+    let mut y = zone.y + 3.0;
+    while y < zone.bottom() - 1.0 {
+        let mut x = zone.x + 4.0 + if k % 2 == 0 { 0.0 } else { 3.0 };
+        while x < zone.right() - 2.0 {
+            let h = crate::scenery::hash(x as i32, y as i32, 515);
+            let sprite = if h.is_multiple_of(5) {
+                "fernlet"
+            } else {
+                "twig"
+            };
+            d.sprite(sprite, vec2(x, y)).frame(h % 2).tag("pit", id);
+            x += 7.0;
+        }
+        y += 5.0;
+        k += 1;
+    }
+}
+
+/// The pit, open: a dark hole with its edge broken in.
+fn open(d: &mut DrawList, zone: Rect, id: u32) {
+    d.rect(zone, Color::hex(0x2e2119)).tag("pit", id);
+    d.rect(
+        Rect::new(zone.x + 2.0, zone.y + 3.0, zone.w - 4.0, zone.h - 4.0),
+        Color::hex(0x1b1a1f),
     )
-    .tag("log", id);
+    .tag("pit", id);
+    d.rect(Rect::new(zone.x, zone.y, zone.w, 2.0), Color::hex(0x6b4c34))
+        .tag("pit", id);
 }
 
 /// Each trap: ready on its lip, falling, or landed; its zone while tuning.
@@ -307,24 +331,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
             _ => 0.0,
         };
         match (t.kind, trap.stage) {
-            (Kind::Pit, Stage::Ready) => {
-                // Branches laid over the hole.
-                d.rect(zone, Color::hex(0x5a4a30).with_alpha(150))
-                    .tag("pit", i as u32);
-                let mut x = zone.x + 3.0;
-                while x < zone.right() {
-                    d.line(
-                        vec2(x, zone.y),
-                        vec2(x - 3.0, zone.bottom()),
-                        Color::hex(0x7a6a42),
-                    )
-                    .tag("pit", i as u32);
-                    x += 6.0;
-                }
-            }
-            (Kind::Pit, _) => {
-                d.rect(zone, Color::hex(0x1a1410)).tag("pit", i as u32);
-            }
+            (Kind::Pit, Stage::Ready) => covered(d, zone, i as u32),
+            (Kind::Pit, _) => open(d, zone, i as u32),
             (Kind::Boulders, Stage::Ready | Stage::Heaving { .. }) => {
                 for n in 0..t.count {
                     let col = n % 3;

@@ -181,10 +181,7 @@ pub fn pick(world: &mut World, by: i32) {
 /// The open trail on, drawn like the trail home, with where it goes.
 pub fn draw(world: &World, d: &mut DrawList) {
     let Some(at) = onward(world) else { return };
-    let start = pt(world.tuning.valley.start);
-    let mid = at + (start - at) * 0.25;
-    let pal = crate::scenery::palette(world.tuning.valley.look);
-    crate::scenery::trail(d, &[at, mid], 9.0, &pal.trail);
+    // The trail itself is worn into the ground (src/terrain.rs).
     let next = world.tuning.region_name(world.carry.region + 1);
     let text = format!("to {next}");
     let w = text.len() as f32 * 8.0;

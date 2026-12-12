@@ -104,7 +104,14 @@ fn the_player_finishes_the_stunned_raptor_and_wins_the_hunt() {
             break;
         }
     }
-    assert!(won, "the hunt was won, raptor {:?}", raptor(&world).state);
+    assert!(
+        won,
+        "the hunt was won, raptor {:?} at {:?} health {}, player at {:?}",
+        raptor(&world).state,
+        raptor(&world).pos / 4.0,
+        raptor(&world).health,
+        world.player.pos / 4.0
+    );
     assert_eq!(world.carry.won, 1);
 }
 
@@ -185,8 +192,13 @@ fn a_squad_that_flees_runs_home_and_leaves_the_hunt() {
     let dead = world.squads[0].alive() < 2;
     assert!(
         home || dead,
-        "home or caught on the way: {:?}",
-        world.squads[0].doing
+        "home or caught on the way: {:?} {:?}",
+        world.squads[0].doing,
+        world.squads[0]
+            .members
+            .iter()
+            .map(|m| m.pos / 4.0)
+            .collect::<Vec<_>>()
     );
     assert!(world.traps[0].ready(), "nobody sprang the trap");
 }

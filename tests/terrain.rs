@@ -1,0 +1,163 @@
+//! The second art pass: the art's files load and match the game's list, each
+//! region's ground map fits its valley, and the worn, bulging rock the hunt
+//! draws is the rock that stops bodies, without closing a corridor or a place
+//! the hunt uses.
+
+use dino::terrain::{SWELL, shapes};
+use dino::valley::move_body;
+use dino::{Tuning, World, pt, yd};
+use engine::assets::check_folder;
+use engine::prelude::*;
+
+mod common;
+
+/// Every region's tuning, entered in turn.
+fn regions() -> Vec<Tuning> {
+    let base = Tuning::default();
+    (0..base.regions.len())
+        .map(|r| {
+            let mut t = base.clone();
+            t.enter(r);
+            t
+        })
+        .collect()
+}
+
+#[test]
+fn the_assets_folder_is_the_games_list_and_loads() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    check_folder(&folder, <World as Game>::ASSETS).unwrap();
+}
+
+#[test]
+fn each_regions_ground_map_fits_its_valley() {
+    for t in regions() {
+        let v = &t.valley;
+        let name = format!("{:?}", v.look).to_lowercase();
+        let map = Map::load::<World>(&name);
+        assert_eq!(
+            (map.width(), map.height()),
+            (v.width as u32, v.height as u32),
+            "{name}"
+        );
+    }
+    let village = Map::load::<World>("village");
+    let size = dino::village::SIZE / dino::YARD;
+    assert_eq!(
+        (village.width(), village.height()),
+        (size.x as u32, size.y as u32)
+    );
+}
+
+/// The rock wears back from each corridor and never reaches into one; it may
+/// bulge out of its band only on its outer sides, and by no more than SWELL.
+#[test]
+fn the_rock_never_narrows_a_corridor() {
+    for t in regions() {
+        let v = &t.valley;
+        let s = shapes(v);
+        let floors: Vec<Rect> = v.floors().collect();
+        for (poly, rock) in s.rocks.iter().zip(v.rocks()) {
+            assert!(poly.len() > 20, "a worn outline, not a box");
+            for p in poly {
+                for f in &floors {
+                    assert!(
+                        !Rect::new(f.x + 0.5, f.y + 0.5, f.w - 1.0, f.h - 1.0).contains(*p),
+                        "{:?}: rock at {p:?} inside the floor {f:?}",
+                        v.look
+                    );
+                }
+                let grown = Rect::new(
+                    rock.x - SWELL - 0.5,
+                    rock.y - SWELL - 0.5,
+                    rock.w + SWELL * 2.0 + 1.0,
+                    rock.h + SWELL * 2.0 + 1.0,
+                );
+                assert!(
+                    grown.contains(*p),
+                    "{:?}: {p:?} far out of {rock:?}",
+                    v.look
+                );
+            }
+        }
+    }
+}
+
+/// The places the hunt stands people and dinosaurs stay clear of the rock.
+#[test]
+fn the_hunts_places_stay_clear_of_the_rock() {
+    for t in regions() {
+        let v = &t.valley;
+        let s = shapes(v);
+        let mut places = vec![
+            ("start", pt(v.start)),
+            ("home", v.home()),
+            ("den", pt(v.den)),
+            ("pasture", v.pasture()),
+        ];
+        places.extend(v.onward.map(|o| ("onward", pt(o))));
+        places.extend(t.squads.spots.iter().map(|sp| ("spot", pt(sp.at))));
+        places.extend(t.traps.iter().map(|tr| ("trap", pt(tr.at))));
+        for (what, at) in places {
+            assert!(
+                !s.blocked(at, yd(1.0)),
+                "{:?}: the {what} at {at:?} is in rock",
+                v.look
+            );
+        }
+    }
+}
+
+/// A body pushed along a worn wall, leaning into it, slides the length of
+/// the wall and never ends up in the rock.
+#[test]
+fn bodies_slide_along_the_worn_rock() {
+    for t in regions() {
+        let v = &t.valley;
+        let s = shapes(v);
+        for f in v.floors() {
+            let long_x = f.w >= f.h;
+            let (mut at, lean, goal) = if long_x {
+                (
+                    vec2(f.x + yd(1.5), f.y + yd(1.2)),
+                    vec2(1.0, -0.4),
+                    f.right() - yd(2.0),
+                )
+            } else {
+                (
+                    vec2(f.x + yd(1.2), f.y + yd(1.5)),
+                    vec2(-0.4, 1.0),
+                    f.bottom() - yd(2.0),
+                )
+            };
+            let radius = yd(0.8);
+            for _ in 0..4000 {
+                at = move_body(v, at, lean * 1.5, radius);
+                assert!(
+                    !s.inside(at),
+                    "{:?}: a body went into the rock at {at:?}",
+                    v.look
+                );
+            }
+            let reached = if long_x { at.x } else { at.y };
+            assert!(
+                reached >= goal,
+                "{:?}: a body caught on the wall at {at:?}",
+                v.look
+            );
+        }
+    }
+}
+
+#[test]
+fn the_village_has_its_paths_and_woods() {
+    let world = common::world("village");
+    let g = dino::terrain::village(&world);
+    assert!(
+        g.props.len() > 40,
+        "trees round the edge: {}",
+        g.props.len()
+    );
+    let fire = pt(world.tuning.village.fire);
+    assert!(g.props.iter().all(|p| p.at.distance(fire) > yd(15.0)));
+}

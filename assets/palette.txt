@@ -1,0 +1,44 @@
+# The game's one palette (art/palette.py writes it): every ground, plant,
+# rock and prop is drawn from these 32 colors, so the regions read as one game.
+k outline #1b1a1f
+a green0 #1d3122
+b green1 #2a472c
+c green2 #3a5f33
+d green3 #557a3a
+e green4 #7b9b47
+f green5 #a8bf63
+g olive1 #6d6f35
+h olive2 #95904c
+i earth0 #2e2119
+j earth1 #4a3426
+l earth2 #6b4c34
+m earth3 #8f6a45
+n sand1 #b48d5e
+o sand2 #d8b783
+p rock0 #2b2b33
+q rock1 #45454f
+r rock2 #646470
+s rock3 #8b8a93
+t rock4 #b6b3b2
+u clay0 #5b2f24
+v clay1 #8b4b33
+w clay2 #b66d47
+x ash0 #38332f
+y ash1 #56504a
+z water0 #1e3b4c
+A water1 #3a6c7b
+B water2 #7aa9a4
+C ember #d8612a
+D flame #f2b237
+E bone #e9ddc0
+F berry #b23d3d
+# Each material dark to light: shadows and outlines step along these.
+ramp green a b c d e f
+ramp rock k p q r s t
+ramp earth i j l m n o E
+ramp olive b g h o
+ramp clay i u v w n
+ramp ash k x y s t
+ramp water k z A B
+ramp fire u C D E
+ramp berry u F w

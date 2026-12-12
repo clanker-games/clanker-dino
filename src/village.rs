@@ -367,29 +367,10 @@ pub fn home(tuning: &Tuning) -> Vec2 {
 pub fn draw(world: &World, d: &mut DrawList) {
     let t = &world.tuning.village;
     let ink = Color::hex(0xe8e0c8);
-    let all = Rect::new(0.0, 0.0, SIZE.x, SIZE.y);
-    // Grass, and the earth trodden bare round the fire.
-    d.rect(all, Color::hex(0x52632f)).tag("village", 0);
-    d.noise(
-        all,
-        &[
-            Color::hex(0x4a5a2c),
-            Color::hex(0x52632f),
-            Color::hex(0x5a6a34),
-            Color::hex(0x617238),
-        ],
-        22,
-        3,
-    )
-    .octaves(2)
-    .tag("village", 0);
+    // The ground, its paths and the woods round the edge (src/terrain.rs).
+    crate::terrain::draw_village(world, d);
     let fire = pt(t.fire);
     let gate = rect_of(t.gate);
-    d.ellipse(fire, 92.0, 66.0, Color::hex(0x6a5a3c).with_alpha(70))
-        .tag("village", 1);
-    d.ellipse(fire, 70.0, 50.0, Color::hex(0x6e5c3c).with_alpha(120))
-        .tag("village", 1);
-    // Grass tufts and small stones where nothing stands.
     let huts: Vec<Rect> = t.huts.iter().map(|h| rect_of(*h)).collect();
     let mats: Vec<Rect> = t.stations.iter().map(|s| rect_of(s.area)).collect();
     let taken = |p: Vec2, m: f32| {
@@ -398,50 +379,6 @@ pub fn draw(world: &World, d: &mut DrawList) {
             .any(|r| Rect::new(r.x - m, r.y - m, r.w + m * 2.0, r.h + m * 2.0).contains(p))
             || p.distance(fire) < 60.0
     };
-    let mut y = 0;
-    while y < SIZE.y as i32 {
-        let mut x = 0;
-        while x < SIZE.x as i32 {
-            let h = scenery::hash(x, y, 7);
-            let p = vec2(
-                x as f32 + scenery::unit(h, 1) * 16.0,
-                y as f32 + scenery::unit(h, 2) * 16.0,
-            );
-            if !taken(p, 6.0) {
-                match h % 100 {
-                    0..=17 => scenery::tuft(d, p, h, Color::hex(0x3e5026), Color::hex(0x6e8440)),
-                    18..=19 => {
-                        scenery::stone(d, p, 1.5, &[Color::hex(0x6e6a5e), Color::hex(0x8e8a7c)])
-                    }
-                    20..=21 => {
-                        for k in 0..3 {
-                            let q = p + vec2(
-                                scenery::unit(h, k + 30) * 5.0,
-                                scenery::unit(h, k + 40) * 4.0,
-                            );
-                            d.circle(q, 0.6, Color::hex(0xe0c860));
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            x += 16;
-        }
-        y += 16;
-    }
-    // The paths: from the fire to each station and out of the gate.
-    let path = [Color::hex(0x5e4e34), Color::hex(0x8a7652)];
-    scenery::trail(
-        d,
-        &[fire, gate.center(), vec2(SIZE.x, gate.center().y)],
-        9.0,
-        &path,
-    );
-    for s in &t.stations {
-        scenery::trail(d, &[fire, rect_of(s.area).center()], 7.0, &path);
-    }
-    // The edge: trees and brush all round, open where the trail goes out.
-    edge(gate, d);
     // Things about the place: racks of drying hides, pots, a woodpile, a
     // skull on the hunt board.
     for (i, s) in t.stations.iter().enumerate() {
@@ -460,7 +397,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     for (i, h) in huts.iter().enumerate() {
         hut(d, *h, fire, i as u32);
     }
-    campfire(d, fire);
+    campfire(d, fire, world.tick);
     let here = station_at(world);
     for (i, s) in t.stations.iter().enumerate() {
         let r = rect_of(s.area);
@@ -523,185 +460,51 @@ pub fn draw(world: &World, d: &mut DrawList) {
     d.text(at, to, ink).tag("gate_name", 0);
 }
 
-/// Trees and brush along the village's edge, open at the gate.
-fn edge(gate: Rect, d: &mut DrawList) {
-    let leaf = [
-        Color::hex(0x1e3018),
-        Color::hex(0x2c4622),
-        Color::hex(0x4a6a32),
-    ];
-    let mut spots = Vec::new();
-    let mut x = 0.0;
-    while x <= SIZE.x {
-        spots.push(vec2(x, 0.0));
-        spots.push(vec2(x, SIZE.y));
-        x += 26.0;
-    }
-    let mut y = 26.0;
-    while y < SIZE.y {
-        spots.push(vec2(0.0, y));
-        let open = y > gate.y - 22.0 && y < gate.bottom() + 22.0;
-        if !open {
-            spots.push(vec2(SIZE.x, y));
-        }
-        y += 26.0;
-    }
-    for p in &spots {
-        let h = scenery::hash(p.x as i32, p.y as i32, 13);
-        let jitter = vec2(
-            (scenery::unit(h, 1) - 0.5) * 10.0,
-            (scenery::unit(h, 2) - 0.5) * 10.0,
-        );
-        let size = 12.0 + scenery::unit(h, 3) * 8.0;
-        scenery::shrub(d, *p + jitter, size, h, &leaf);
-    }
-}
+/// The hut sprites drawn, by their size in pixels (art/village_art.py).
+const HUTS: [(&str, f32, f32); 4] = [
+    ("hut_64x48", 64.0, 48.0),
+    ("hut_72x48", 72.0, 48.0),
+    ("hut_80x48", 80.0, 48.0),
+    ("longhouse_104x40", 104.0, 40.0),
+];
 
-/// A hut seen from above: its thatch, its smoke hole, and its door toward
-/// the fire. A long hut is the longhouse, with a ridge down its length.
+/// A hut seen from above, the sprite nearest its size, with its door on the
+/// side that faces the fire. A long hut is the longhouse.
 fn hut(d: &mut DrawList, r: Rect, fire: Vec2, id: u32) {
     let c = r.center();
-    let thatch = [
-        Color::hex(0x5e4628),
-        Color::hex(0x8a6a3c),
-        Color::hex(0xa8864c),
-        Color::hex(0xc0a060),
-    ];
-    // The door, on the side that faces the fire.
+    let long = r.w > r.h * 1.8;
+    let (name, w, h) = HUTS
+        .iter()
+        .filter(|(n, ..)| n.starts_with("longhouse") == long)
+        .min_by(|a, b| {
+            let da = (a.1 - r.w - 4.0).abs() + (a.2 - r.h).abs();
+            let db = (b.1 - r.w - 4.0).abs() + (b.2 - r.h).abs();
+            da.total_cmp(&db)
+        })
+        .copied()
+        .unwrap_or(HUTS[0]);
     let to = fire - c;
-    let door = if to.x.abs() * r.h > to.y.abs() * r.w {
-        vec2(if to.x > 0.0 { r.right() } else { r.x }, c.y)
+    let door = if to.x.abs() * h > to.y.abs() * w {
+        vec2(c.x + (w / 2.0 + 1.0) * to.x.signum(), c.y)
     } else {
-        vec2(c.x, if to.y > 0.0 { r.bottom() } else { r.y })
+        vec2(c.x, c.y + (h / 2.0 + 1.0) * to.y.signum())
     };
-    let shade = Color::hex(0x101410).with_alpha(90);
-    if r.w > r.h * 1.8 {
-        d.round_rect(
-            Rect::new(r.x + 4.0, r.y + 5.0, r.w + 2.0, r.h + 2.0),
-            8.0,
-            shade,
-        )
+    d.ellipse(c + vec2(5.0, 6.0), w / 2.0, h / 2.0, Color::BLACK)
+        .blend(Blend::Darker)
         .tag("hut", id);
-        let roof = Rect::new(r.x - 2.0, r.y - 2.0, r.w + 4.0, r.h + 4.0);
-        d.round_rect(roof, 8.0, thatch[0]).tag("hut", id);
-        d.round_rect(
-            Rect::new(roof.x + 1.5, roof.y + 1.5, roof.w - 3.0, roof.h - 3.0),
-            7.0,
-            thatch[1],
-        )
-        .tag("hut", id);
-        // The north half catches the light.
-        d.round_rect(
-            Rect::new(roof.x + 2.0, roof.y + 2.0, roof.w - 4.0, roof.h * 0.5 - 2.0),
-            6.0,
-            thatch[2],
-        )
-        .tag("hut", id);
-        let mut x = roof.x + 5.0;
-        while x < roof.right() - 4.0 {
-            d.line(
-                vec2(x, roof.y + 2.0),
-                vec2(x - 1.0, c.y),
-                thatch[1].with_alpha(160),
-            )
-            .tag("hut", id);
-            d.line(
-                vec2(x, c.y + 1.0),
-                vec2(x + 1.0, roof.bottom() - 2.0),
-                thatch[0].with_alpha(160),
-            )
-            .tag("hut", id);
-            x += 4.0;
-        }
-        d.stroke(
-            &[vec2(roof.x + 4.0, c.y), vec2(roof.right() - 4.0, c.y)],
-            2.0,
-            thatch[3],
-        )
-        .tag("hut", id);
-        for k in [0.25, 0.75] {
-            d.circle(vec2(roof.x + roof.w * k, c.y), 2.0, Color::hex(0x2a1e14))
-                .tag("hut", id);
-        }
-    } else {
-        let (rx, ry) = (r.w / 2.0 + 2.0, r.h / 2.0 + 2.0);
-        d.ellipse(c + vec2(5.0, 6.0), rx, ry, shade).tag("hut", id);
-        d.ellipse(c, rx, ry, thatch[0]).tag("hut", id);
-        d.ellipse(c, rx - 1.5, ry - 1.5, thatch[1]).tag("hut", id);
-        d.ellipse(
-            c - vec2(rx * 0.12, ry * 0.15),
-            rx * 0.72,
-            ry * 0.68,
-            thatch[2],
-        )
-        .tag("hut", id);
-        // Straw laid from the peak down.
-        for k in 0..16 {
-            let a = k as f32 * std::f32::consts::TAU / 16.0;
-            let dir = Vec2::from_angle(a);
-            let color = if dir.x + dir.y < 0.0 {
-                thatch[3]
-            } else {
-                thatch[0]
-            };
-            d.line(
-                c + vec2(dir.x * rx * 0.3, dir.y * ry * 0.3),
-                c + vec2(dir.x * (rx - 2.0), dir.y * (ry - 2.0)),
-                color.with_alpha(150),
-            )
-            .tag("hut", id);
-        }
-        d.ellipse(c - vec2(1.0, 1.0), rx * 0.2, ry * 0.22, thatch[3])
-            .tag("hut", id);
-        d.circle(c, 2.0, Color::hex(0x2a1e14)).tag("hut", id);
-    }
-    // The doorway, with a hide hung half over it.
-    d.ellipse(door, 4.5, 3.5, Color::hex(0x1e140c))
-        .tag("hut", id);
-    d.ellipse(door + vec2(-1.5, -0.5), 2.5, 2.5, Color::hex(0x8a6a4a))
-        .tag("hut", id);
+    d.sprite(name, c).tag("hut", id);
+    d.sprite("hut_door", door).tag("hut", id);
 }
 
-/// The fire: a ring of stones, burning wood, its glow, and logs to sit on.
-fn campfire(d: &mut DrawList, at: Vec2) {
+/// The fire, its flames turning over, and its warm glow on the ground.
+fn campfire(d: &mut DrawList, at: Vec2, tick: u32) {
     d.ellipse(at, 34.0, 28.0, Color::hex(0xe0902a).with_alpha(28))
         .tag("fire", 0);
-    for k in 0..3 {
-        let a = 0.6 + k as f32 * 2.1;
-        let p = at + Vec2::from_angle(a) * 22.0;
-        let side = Vec2::from_angle(a).perpendicular() * 6.0;
-        d.stroke(
-            &[p - side + vec2(1.0, 2.0), p + side + vec2(1.0, 2.0)],
-            4.0,
-            Color::hex(0x101410).with_alpha(90),
-        )
+    d.ellipse(at + vec2(2.0, 3.0), 13.0, 9.0, Color::BLACK)
+        .blend(Blend::Darker)
         .tag("fire", 0);
-        d.stroke(&[p - side, p + side], 4.0, Color::hex(0x6a4a2a))
-            .tag("fire", 0);
-        d.stroke(&[p - side, p + side], 1.2, Color::hex(0x8a6a42))
-            .tag("fire", 0);
-    }
-    d.circle(at, 8.0, Color::hex(0x2a201a)).tag("fire", 0);
-    for k in 0..9 {
-        let p = at + Vec2::from_angle(k as f32 * std::f32::consts::TAU / 9.0) * 8.5;
-        d.ellipse(p, 2.2, 1.8, Color::hex(0x6e6a60)).tag("fire", 0);
-        d.ellipse(p - vec2(0.6, 0.6), 1.0, 0.8, Color::hex(0x9a968a))
-            .tag("fire", 0);
-    }
-    d.stroke(
-        &[at + vec2(-5.0, -3.0), at + vec2(5.0, 3.0)],
-        2.5,
-        Color::hex(0x3a2818),
-    )
-    .tag("fire", 0);
-    d.stroke(
-        &[at + vec2(-5.0, 3.0), at + vec2(5.0, -3.0)],
-        2.5,
-        Color::hex(0x3a2818),
-    )
-    .tag("fire", 0);
-    d.circle(at, 4.0, Color::hex(0xe0802a)).tag("fire", 0);
-    d.circle(at + vec2(-0.5, -0.5), 2.0, Color::hex(0xf8d060))
+    d.sprite("campfire", at)
+        .frame((tick / 8) % 3)
         .tag("fire", 0);
 }
 
@@ -858,24 +661,10 @@ fn prop(kind: StationKind, r: Rect, id: u32, d: &mut DrawList) {
 
 /// A rack of hides and meat drying between two posts.
 fn rack(d: &mut DrawList, at: Vec2, id: u32) {
-    let wood = Color::hex(0x5a3e24);
-    scenery::shadow(d, at + vec2(2.0, 4.0), 13.0, 3.0, 100);
-    d.stroke(&[at - vec2(12.0, 0.0), at + vec2(12.0, 0.0)], 1.5, wood)
+    d.ellipse(at + vec2(2.0, 5.0), 12.0, 3.0, Color::BLACK)
+        .blend(Blend::Darker)
         .tag("rack", id);
-    for x in [-12.0, 12.0] {
-        d.circle(at + vec2(x, 0.0), 1.8, wood).tag("rack", id);
-    }
-    let hides = [
-        Color::hex(0xb89a6a),
-        Color::hex(0x9a5a42),
-        Color::hex(0xc8b080),
-    ];
-    for (k, hide) in hides.iter().enumerate() {
-        let x = -7.0 + k as f32 * 7.0;
-        let h = 4.0 + (k % 2) as f32 * 2.0;
-        d.round_rect(Rect::new(at.x + x - 2.5, at.y, 5.0, h), 1.5, *hide)
-            .tag("rack", id);
-    }
+    d.sprite("rack", at).frame(id % 2).tag("rack", id);
 }
 
 fn ring(at: Vec2, r: f32) -> Vec<Vec2> {
