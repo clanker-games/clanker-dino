@@ -11,7 +11,9 @@ use engine::prelude::*;
 
 /// The world of a scenario, seed 1.
 pub fn world(start: &str) -> World {
-    World::begin(1, Tuning::default(), Carry::default(), None, start)
+    let tuning = Tuning::default();
+    let carry = Carry::new(&tuning);
+    World::begin(1, tuning, carry, None, start)
 }
 
 /// The world of a scenario with the first squad's rules set, as the plan
@@ -23,10 +25,11 @@ pub fn world_with_rules(start: &str, rules: Vec<Rule>, spot: usize) -> World {
 /// The world of a scenario with squad `n`'s rules and spot set.
 pub fn world_with_squad(start: &str, n: usize, rules: Vec<Rule>, spot: usize) -> World {
     let tuning = Tuning::default();
-    let mut plan = Plan::new(&tuning.squads);
+    let mut plan = Plan::new(&tuning);
     plan.squads[n].rules = rules;
     plan.squads[n].spot = spot;
-    World::begin(1, tuning, Carry::default(), Some(plan), start)
+    let carry = Carry::new(&tuning);
+    World::begin(1, tuning, carry, Some(plan), start)
 }
 
 /// The tuning row of the trap named `name`, and its place in the list.

@@ -14,20 +14,24 @@ use serde::{Deserialize, Serialize};
 pub mod camera;
 pub mod dinos;
 pub mod hud;
+pub mod nets;
 pub mod noise;
 pub mod plan;
 pub mod player;
 pub mod scenarios;
 pub mod squads;
+pub mod stock;
 pub mod traps;
 pub mod valley;
 
 use camera::CameraTuning;
 use dinos::{Dino, Species, SpeciesTable};
+use nets::{Net, NetTuning};
 use noise::{NoiseKind, NoiseTuning, Noises};
 use plan::Plan;
 use player::{Player, PlayerTuning, Spears};
 use squads::{Squad, SquadsTuning};
+use stock::{Pickup, Stock, StockTuning};
 use traps::{Trap, TrapTuning};
 use valley::ValleyTuning;
 
@@ -76,6 +80,8 @@ pub struct Tuning {
     pub valley: ValleyTuning,
     pub traps: Vec<TrapTuning>,
     pub squads: SquadsTuning,
+    pub stock: StockTuning,
+    pub nets: NetTuning,
     pub hunt: HuntTuning,
     pub species: SpeciesTable,
 }
@@ -117,10 +123,13 @@ pub enum Phase {
     Over,
 }
 
-/// What lasts from one hunt to the next in M1: the raptor's wounds and the
-/// spears in it, and the tally (design, "Hunts that cost").
+/// What lasts from one hunt to the next: the village's stock, the raptor's
+/// wounds and the spears in it, and the tally (design, "Hunts that cost").
+/// The save is this and the plan.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Carry {
+    #[serde(default)]
+    pub stock: Stock,
     /// The raptor's health when the last hunt ended, if it lived through one.
     pub raptor_health: Option<u32>,
     pub raptor_spears: u32,
@@ -129,6 +138,30 @@ pub struct Carry {
     pub hunts: u32,
     pub won: u32,
     pub lost: u32,
+}
+
+impl Carry {
+    /// The start of a game: the tuning's stock, and no hunts yet.
+    pub fn new(tuning: &Tuning) -> Carry {
+        Carry {
+            stock: tuning.stock.start,
+            ..Carry::default()
+        }
+    }
+}
+
+/// What a save keeps: what lasts from hunt to hunt, and the plan.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Kept {
+    pub carry: Carry,
+    pub plan: Vec<squads::SquadPlan>,
+}
+
+/// Bait a squad laid: where, and the steps of eating left in it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Bait {
+    pub pos: Vec2,
+    pub left: u32,
 }
 
 /// A fact the game emits during a step.
@@ -193,6 +226,24 @@ pub enum Event {
     Shout {
         squad: u32,
     },
+    Gathered {
+        item: stock::Item,
+    },
+    Crafted {
+        item: stock::Item,
+    },
+    SpearBroke,
+    NetLaid,
+    NetCaught {
+        dino: u32,
+    },
+    NetTorn {
+        dino: u32,
+    },
+    BaitLaid {
+        squad: u32,
+    },
+    BaitEaten,
     MemberKilled {
         squad: u32,
         member: u32,
@@ -218,6 +269,13 @@ pub struct World {
     pub squads: Vec<Squad>,
     /// The traps, as `[[traps]]` lists them.
     pub traps: Vec<Trap>,
+    /// Materials lying in the valley, and what the player has gathered.
+    pub pickups: Vec<Pickup>,
+    pub pouch: Stock,
+    pub nets: Vec<Net>,
+    pub baits: Vec<Bait>,
+    /// Spears broken this hunt, which the spear count allows for.
+    pub spears_broken: u32,
     pub noises: Noises,
     /// The view's top-left, and the same in whole pixels.
     pub view: Vec2,
@@ -242,7 +300,7 @@ impl World {
         plan: Option<Plan>,
         start: &str,
     ) -> World {
-        let plan = plan.unwrap_or_else(|| Plan::new(&tuning.squads));
+        let plan = plan.unwrap_or_else(|| Plan::new(&tuning));
         let traps = traps::fresh(&tuning.traps);
         let player = Player::new(pt(tuning.valley.start), &tuning.player);
         let mut world = World {
@@ -256,6 +314,11 @@ impl World {
             dinos: Vec::new(),
             squads: Vec::new(),
             traps,
+            pickups: Vec::new(),
+            pouch: Stock::default(),
+            nets: Vec::new(),
+            baits: Vec::new(),
+            spears_broken: 0,
             noises: Noises::default(),
             view: Vec2::ZERO,
             camera: Vec2::ZERO,
@@ -341,6 +404,9 @@ impl World {
         traps::step(self, events);
         self.step_dinos(events);
         player::step_spears(self, events);
+        stock::gather(self, events);
+        nets::step(self, events);
+        self.step_baits(events);
         camera::follow(self, input);
     }
 
@@ -353,6 +419,7 @@ impl World {
             .map(|m| (m.id, m.pos))
             .collect();
         let player = (!self.player.down).then_some(self.player.pos);
+        let baits: Vec<Vec2> = self.baits.iter().map(|b| b.pos).collect();
         let mut strikes = Vec::new();
         let first = events.len();
         for i in 0..self.dinos.len() {
@@ -366,6 +433,7 @@ impl World {
                 noise: &self.tuning.noise,
                 valley: &self.tuning.valley,
                 rng_roll: roll,
+                baits: &baits,
             };
             if let Some(strike) = dinos::step(&mut self.dinos[i], &row, &ctx, events) {
                 strikes.push(strike);
@@ -398,6 +466,29 @@ impl World {
         }
     }
 
+    /// A predator at a bait eats it down; eaten, it is gone.
+    fn step_baits(&mut self, events: &mut Vec<Event>) {
+        let reach = yd(dinos::EAT_REACH) + 1.0;
+        let eaters: Vec<Vec2> = self
+            .dinos
+            .iter()
+            .filter(|d| {
+                d.alive() && d.state == dinos::State::Graze && self.row(d.species).smell > 0.0
+            })
+            .map(|d| d.pos)
+            .collect();
+        self.baits.retain_mut(|b| {
+            if eaters.iter().any(|p| p.distance(b.pos) <= reach) {
+                b.left = b.left.saturating_sub(1);
+                if b.left == 0 {
+                    events.push(Event::BaitEaten);
+                    return false;
+                }
+            }
+            true
+        });
+    }
+
     fn step_ending(&mut self, events: &mut Vec<Event>) {
         match self.phase {
             Phase::Hunt => {
@@ -424,9 +515,48 @@ impl World {
         self.phase_time = 0;
     }
 
-    /// The hunt is over: the tally, and what the raptor keeps.
+    /// The hunt is over: what comes home, the tally, and what the raptor
+    /// keeps. The spears in hand and the nets not laid come home either way,
+    /// and the squads' unused meat. A win brings the field home too: the
+    /// spears and nets on it and in the dead, their meat, and what the player
+    /// gathered. A loss drops the pouch.
     fn end_hunt(&mut self, won: bool, events: &mut Vec<Event>) {
         self.set_phase(Phase::Over);
+        let mut home = Stock {
+            spears: self.player.spears,
+            nets: self.player.nets,
+            meat: self.squads.iter().map(|s| s.meat).sum(),
+            ..Stock::default()
+        };
+        if won {
+            home.add(&self.pouch);
+            home.spears += self.spears.ground.len() as u32
+                + self.spears.flying.len() as u32
+                + self
+                    .dinos
+                    .iter()
+                    .filter(|d| !d.alive())
+                    .map(|d| d.spears)
+                    .sum::<u32>();
+            home.meat += self
+                .dinos
+                .iter()
+                .filter(|d| !d.alive())
+                .map(|d| d.meat)
+                .sum::<u32>();
+            let dead: Vec<u32> = self
+                .dinos
+                .iter()
+                .filter(|d| !d.alive())
+                .map(|d| d.id)
+                .collect();
+            home.nets += self
+                .nets
+                .iter()
+                .filter(|n| n.caught.is_none_or(|id| dead.contains(&id)))
+                .count() as u32;
+        }
+        self.carry.stock.add(&home);
         if won {
             self.carry.won += 1;
             self.carry.raptor_health = None;
@@ -473,7 +603,8 @@ impl Game for World {
 
     fn new(seed: u64, tuning: Tuning) -> Self {
         let start = tuning.start.clone();
-        World::begin(seed, tuning, Carry::default(), None, &start)
+        let carry = Carry::new(&tuning);
+        World::begin(seed, tuning, carry, None, &start)
     }
 
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
@@ -483,7 +614,7 @@ impl Game for World {
         self.noises.begin_step(&self.tuning.noise);
         match self.phase {
             Phase::Plan => {
-                if plan::step(self, input, &pressed) {
+                if plan::step(self, input, &pressed, events) {
                     self.start_hunt(events);
                 }
             }
@@ -509,6 +640,12 @@ impl Game for World {
         d.camera(self.camera);
         valley::draw(&self.tuning.valley, d);
         traps::draw(self, d);
+        stock::draw(self, d);
+        nets::draw(self, d);
+        for (i, b) in self.baits.iter().enumerate() {
+            d.ellipse(b.pos, 2.5, 1.8, Color::hex(0xb04a3a))
+                .tag("bait", i as u32);
+        }
         noise::draw(&self.noises, &self.tuning.noise, d);
         player::draw_spears(&self.spears, d);
         for dino in &self.dinos {
@@ -521,6 +658,36 @@ impl Game for World {
         player::draw(self, d);
         d.camera(Vec2::ZERO);
         hud::draw(self, d);
+    }
+
+    /// The end of a hunt and a craft save the village.
+    fn saves(event: &Event) -> bool {
+        matches!(
+            event,
+            Event::HuntWon | Event::HuntLost | Event::Crafted { .. }
+        )
+    }
+
+    fn save(&self) -> Option<Save> {
+        Some(Save::of(&Kept {
+            carry: self.carry.clone(),
+            plan: self.plan.squads.clone(),
+        }))
+    }
+
+    /// The plan screen, with the village and the plan put back.
+    fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<Self, String> {
+        let kept: Kept = save.read()?;
+        if kept.plan.len() != tuning.squads.roster.len() {
+            return Err(format!(
+                "the save has plans for {} squads, and the village has {}",
+                kept.plan.len(),
+                tuning.squads.roster.len()
+            ));
+        }
+        let mut plan = Plan::new(&tuning);
+        plan.squads = kept.plan;
+        Ok(World::begin(seed, tuning, kept.carry, Some(plan), "plan"))
     }
 
     fn set_tuning(&mut self, tuning: Tuning) {
@@ -572,10 +739,10 @@ impl Game for World {
             );
         }
         let spears = self.spears_in_hunt();
-        if spears != self.spears_total {
+        if spears + self.spears_broken != self.spears_total {
             return Err(format!(
-                "{spears} spears in the hunt, but it began with {}",
-                self.spears_total
+                "{spears} spears in the hunt and {} broken, but it began with {}",
+                self.spears_broken, self.spears_total
             ));
         }
         for squad in &self.squads {

@@ -49,6 +49,7 @@ pub struct PlayerTuning {
     pub throw_harm: u32,
     pub throw_gap: f32,
     pub noise_throw: f32,
+    pub spear_break: f32,
     pub pickup: f32,
     pub noise_horn: f32,
     pub horn_hold: f32,
@@ -78,6 +79,7 @@ pub struct Player {
     pub knock: Vec2,
     pub knock_left: u32,
     pub spears: u32,
+    pub nets: u32,
     pub thrust_wait: u32,
     pub throw_wait: u32,
     pub horn_wait: u32,
@@ -104,6 +106,7 @@ impl Player {
             knock: Vec2::ZERO,
             knock_left: 0,
             spears: tuning.spears,
+            nets: 0,
             thrust_wait: 0,
             throw_wait: 0,
             horn_wait: 0,
@@ -277,6 +280,11 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<
         }
     }
 
+    // A net laid ahead, with 1 or the middle button.
+    if pressed.mouse_middle || pressed.digit(1) {
+        crate::nets::lay(world, events);
+    }
+
     // The throw, toward the pointer.
     if pressed.mouse_right && world.player.throw_wait == 0 && world.player.spears > 0 {
         world.player.throw_wait = steps(t.throw_gap);
@@ -307,7 +315,13 @@ pub fn step_spears(world: &mut World, events: &mut Vec<Event>) {
                 d.alive() && d.pos.distance(s.pos) <= world.tuning.species.of(d.species).radius()
             });
             if let Some(i) = hit {
-                world.dinos[i].spears += 1;
+                // Some spears break on what they hit, and are gone.
+                if world.rng.f32() < t.spear_break {
+                    world.spears_broken += 1;
+                    events.push(Event::SpearBroke);
+                } else {
+                    world.dinos[i].spears += 1;
+                }
                 let open = world.dinos[i].state == State::Recover;
                 let harm = t.throw_harm + if open { t.open_bonus } else { 0 };
                 let row = world.tuning.species.of(world.dinos[i].species).clone();

@@ -4,7 +4,7 @@ The milestones are in `design.md`. This is where the work stands.
 
 ## Status, 2026-12-12
 
-**M1, the ravine hunt, and M2, plans, are built and their checks pass headless. Nobody has played either yet:** the owner plays them on Monday 2026-12-14 at the earliest. M3 is next.
+**M1, the ravine hunt, M2, plans, and M3, hunts that cost, are built and their checks pass headless. Nobody has played any of them yet:** the owner plays them on Monday 2026-12-14 at the earliest. M4 is next.
 
 The project was made from the engine's template by hand: the engine's `cargo new-game` could not build on the agent's machine, which has no ALSA, so `template/` was filled as `crates/ship/src/new_game.rs` fills it.
 
@@ -33,6 +33,17 @@ What M2 adds:
 
 The M2 checks, in `tests/plans.rs`: the hunt has the three squads of the plan on their spots; only the squad of three springs the deadfall, and not after it loses one; the deadfall pins the raptor in the gap as the player runs through; `approach` fires for a predator closing and not for one going away; a squad fights a wounded raptor with its own spears and the spear count holds; a shout draws a grazing raptor; the plan screen moves a rule and the hunt follows it; a click on the map moves a squad. The fuzzing also starts from `gap` (`world.rs`). The played lure of M1 still wins with all three squads out.
 
+What M3 adds:
+
+- `stock.rs`: the village's stock (wood, stone, fiber, meat, rope, spears, nets), kept from hunt to hunt and saved. The game starts with 6 spears, 1 wood, 1 stone and 2 fiber. A hunt takes up to 4 spears and 1 net from it. Wood, stone and fiber lie in three patches of the valley and are picked up by walking over them into a pouch; a dead dinosaur's meat is picked up the same way. Three recipes: a spear from 1 wood and 1 stone, rope from 2 fiber, a net from 2 rope and 1 wood.
+- `plan.rs`: a fourth tab, Craft (4), with a row per recipe: what the village has of it and what it takes. Space, right or a click makes one.
+- `player.rs`: a thrown spear that hits breaks one time in four (`spear_break`). The 1 key or the middle button lays a net 2 yards ahead.
+- `nets.rs`: a net catches the first dinosaur that steps onto it and holds it 5 s, as a stun; then it tears free and the net is gone.
+- `squads.rs`: a new action, lay bait. A squad whose rules have it takes 1 meat from the stock into the hunt; the bait goes at the middle of its trap's zone, or at the squad without one. A grazing raptor smells it within 45 yards, walks to it and eats for 10 s.
+- `lib.rs`: what comes home. Lost: the spears and nets still in hand, and the squads' unused meat. Won: also the pouch, every spear left in the field or in a carcass, the carcasses' meat, and the nets laid. The game saves after a hunt and after crafting: the stock, the tally and the plan. Loading puts it on the plan screen. The per-step check counts broken spears.
+
+The M3 checks, in `tests/costs.rs`: the hunt takes its spears and nets from the stock, and an empty stock sends the player out with none; the patches scatter all three materials and walking over one picks it up; the craft tab makes a spear, rope twice and a net, and refuses one it lacks the stock for; a net holds the raptor its 5 s and then tears; a squad's bait draws the raptor under the boulders, and with no one about it eats the bait; a won hunt brings home the pouch, the spears and the meat, and a lost one drops the pouch; with `spear_break` at 1 every spear that hits breaks and the count holds; a save loads the stock and the plan. M1's played lure still wins with spears that break.
+
 Not checked: how any of it feels. Nothing has been played, and `cargo sim`, `cargo play` and `cargo lint` were not run (no ALSA on the agent's machine).
 
 ## Defaults chosen
@@ -51,6 +62,11 @@ Picked by the agent on 2026-12-12 for the open questions of `design.md`, pending
 - **M2's squads and traps:** three squads (2, 3 and 2), three rule slots, a deadfall that takes three, and their default plans above; all in `tuning.toml`. Teska's default is "a predator within 15 yards: spring trap", which `near = [10, 15, 20, 30]` added 15 yards for.
 - **Dragging rules:** Shift with up or down moves a rule, and a click steps a value; dragging rows with the mouse is not in. The slow-motion pause is not in either, as for M1.
 - **Fight and shout:** villagers carry two spears each and throw them at the player's throwing speed; their spears count with the player's. A shout is 40 yards loud. A dinosaur-species condition waits for M6, when there is more than one predator; bait waits for M3.
+- **M3's materials and recipes:** wood, stone and fiber; a spear is 1 wood and 1 stone, rope 2 fiber, a net 2 rope and 1 wood. The design leaves the list open; these are the fewest that make spears and nets cost something.
+- **M3's start and carry:** 6 spears, 1 wood, 1 stone and 2 fiber at the start; a hunt carries at most 4 spears and 1 net. Spears break one hit in four. Squads' own spears do not come from the stock.
+- **What a lost hunt keeps:** what is in hand and the squads' unused meat. The pouch and the field's spears are lost, so running costs something.
+- **Bait:** a squad carries 1 meat if its rules lay bait and the stock has any; the raptor's smell is 45 yards and it eats for 10 s. The duckbill gives 2 meat and the raptor none, so meat comes from the herd. The net is laid by the player, not a squad.
+- **Saving:** after a hunt and after crafting. A loaded game starts on the plan screen.
 - **Wounds between hunts:** in M1 a "day" is one hunt. A raptor that lives heals a third of its health and keeps the spears in it, and its rings widen by a quarter for each hunt it was hurt in, up to double.
 
 ## Tuning notes from the headless runs
@@ -59,6 +75,8 @@ Picked by the agent on 2026-12-12 for the open questions of `design.md`, pending
 - The raptor in the ravine rides the north wall in some runs; the ravine is 12 yards wide.
 
 - M2: the deadfall's zone is the gap and four yards north of it; Teska's squad stands five yards above that. A player who stops in the gap's mouth is under the log.
+
+- M3: with a squad on the Lip, bait at the boulders draws the raptor to the squad, and it ends pressed against the wall under the boulders, which is where the trap wants it. With no one about it stands and eats. Worth seeing in play.
 
 ## Notes for the next session
 

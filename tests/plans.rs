@@ -20,12 +20,13 @@ const GAP_TOP: usize = 3;
 /// The hunt with each squad's rules and spot set.
 fn hunt_with(plans: [(usize, Vec<Rule>); 3]) -> World {
     let tuning = Tuning::default();
-    let mut plan = dino::plan::Plan::new(&tuning.squads);
+    let mut plan = dino::plan::Plan::new(&tuning);
     for (n, (spot, rules)) in plans.into_iter().enumerate() {
         plan.squads[n].spot = spot;
         plan.squads[n].rules = rules;
     }
-    World::begin(1, tuning, dino::Carry::default(), Some(plan), "hunt")
+    let carry = dino::Carry::new(&tuning);
+    World::begin(1, tuning, carry, Some(plan), "hunt")
 }
 
 /// The raptor held still where it is put: stunned for a long while.

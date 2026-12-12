@@ -103,12 +103,22 @@ pub enum Then {
     Fight,
     /// Shout, to draw a predator to it.
     Shout,
+    /// Lay its meat as bait: in its trap's zone if it has a trap, or where it
+    /// stands.
+    Bait,
     /// Run home, out of the hunt.
     Flee,
 }
 
 impl Then {
-    pub const ALL: [Then; 5] = [Then::Hold, Then::Trap, Then::Fight, Then::Shout, Then::Flee];
+    pub const ALL: [Then; 6] = [
+        Then::Hold,
+        Then::Trap,
+        Then::Fight,
+        Then::Shout,
+        Then::Bait,
+        Then::Flee,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -116,6 +126,7 @@ impl Then {
             Then::Trap => "spring trap",
             Then::Fight => "fight",
             Then::Shout => "shout",
+            Then::Bait => "lay bait",
             Then::Flee => "flee",
         }
     }
@@ -182,6 +193,7 @@ pub struct SquadsTuning {
     pub throw_gap: f32,
     pub shout: f32,
     pub shout_gap: f32,
+    pub bait_eat: f32,
     pub show_rule: f32,
     pub roster: Vec<Roster>,
 }
@@ -224,6 +236,8 @@ pub struct Squad {
     /// The trap it is going to, by its place in `[[traps]]`.
     pub trap: Option<usize>,
     pub shout_wait: u32,
+    /// Meat it carries for bait, from the village's stock.
+    pub meat: u32,
 }
 
 /// A member's radius, in pixels.
@@ -258,6 +272,7 @@ impl Squad {
             shown: 0,
             trap: None,
             shout_wait: 0,
+            meat: 0,
         }
     }
 
@@ -364,6 +379,7 @@ fn can(world: &World, squad: &Squad, then: Then) -> bool {
                 && quarry(world, squad, yd(world.tuning.squads.fight_range * 2.0)).is_some()
         }
         Then::Shout => squad.shout_wait == 0 && squad.center().is_some(),
+        Then::Bait => squad.meat > 0 && squad.center().is_some(),
     }
 }
 
@@ -394,9 +410,13 @@ fn step_squad(world: &mut World, i: usize, events: &mut Vec<Event>) {
                 shout(world, i, n, events);
                 Doing::Hold
             }
+            Some((n, Then::Bait)) => {
+                bait(world, i, n, events);
+                Doing::Hold
+            }
             Some((n, then)) => {
                 let now = match then {
-                    Then::Hold | Then::Shout => Doing::Hold,
+                    Then::Hold | Then::Shout | Then::Bait => Doing::Hold,
                     Then::Trap => Doing::Trap,
                     Then::Fight => Doing::Fight,
                     Then::Flee => Doing::Flee,
@@ -539,6 +559,30 @@ fn throw(world: &mut World, i: usize, events: &mut Vec<Event>) {
             member: m.id,
         });
     }
+}
+
+/// The squad lays a piece of its meat: in the zone of the trap it would
+/// spring, or where it stands.
+fn bait(world: &mut World, i: usize, rule: usize, events: &mut Vec<Event>) {
+    let trap = trap_for(world, &world.squads[i])
+        .and_then(|t| world.tuning.traps.get(t))
+        .map(|t| crate::rect_of(t.zone).center());
+    let show = steps(world.tuning.squads.show_rule);
+    let eat = steps(world.tuning.squads.bait_eat);
+    let squad = &mut world.squads[i];
+    let Some(head) = squad.center() else { return };
+    let at = trap.unwrap_or(head);
+    squad.meat -= 1;
+    squad.rule = Some(rule);
+    squad.shown = show;
+    let id = squad.id;
+    world.baits.push(crate::Bait { pos: at, left: eat });
+    events.push(Event::RuleFired {
+        squad: id,
+        rule,
+        then: Then::Bait,
+    });
+    events.push(Event::BaitLaid { squad: id });
 }
 
 /// The squad shouts: a loud noise at it that draws a predator.

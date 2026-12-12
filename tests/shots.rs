@@ -95,4 +95,46 @@ fn shots() {
     common::hold(&mut world, Input::NONE, 30);
     world.camera = dino::pt([20.0, 0.0]);
     shot(&world, "squads");
+    // M3: the crafting tab, the materials in the valley, and a net over the
+    // raptor.
+    let tuning = dino::Tuning::default();
+    let mut carry = dino::Carry::new(&tuning);
+    carry.stock.fiber = 3;
+    carry.stock.meat = 2;
+    let mut world = World::begin(1, tuning.clone(), carry, None, "plan");
+    common::step(
+        &mut world,
+        Input {
+            digit_4: true,
+            ..Input::NONE
+        },
+    );
+    world.plan.row = 2;
+    shot(&world, "craft");
+    let mut world = common::world("hunt");
+    let first = world.pickups[0];
+    world.player.pos = first.pos;
+    common::hold(&mut world, Input::NONE, 2);
+    shot(&world, "materials");
+    let mut carry = dino::Carry::new(&tuning);
+    carry.stock.nets = 1;
+    let mut world = World::begin(1, tuning, carry, None, "duel");
+    world.player.nets = 1;
+    common::step(
+        &mut world,
+        Input {
+            digit_1: true,
+            ..Input::NONE
+        },
+    );
+    let at = world.nets[0].pos;
+    world.player.pos = at + dino::pt([-10.0, 6.0]);
+    let i = world
+        .dinos
+        .iter()
+        .position(|d| world.row(d.species).predator)
+        .unwrap();
+    world.dinos[i].pos = at;
+    common::hold(&mut world, Input::NONE, 20);
+    shot(&world, "net");
 }

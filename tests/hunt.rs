@@ -100,7 +100,9 @@ fn lure(world: &mut World, trace: bool) -> Option<u32> {
 }
 
 fn hunt(seed: u64) -> World {
-    let mut world = World::begin(seed, Tuning::default(), Carry::default(), None, "plan");
+    let tuning = Tuning::default();
+    let carry = Carry::new(&tuning);
+    let mut world = World::begin(seed, tuning, carry, None, "plan");
     common::step(
         &mut world,
         Input {

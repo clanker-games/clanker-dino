@@ -35,7 +35,7 @@ stride_sprint = 0.3
 noise_walk = 4.0
 noise_sprint = 14.0
 noise_dodge = 16.0
-# Spears carried into a hunt. No crafting until M3.
+# Spears carried in a scenario; a hunt takes them from the stock instead.
 spears = 4
 # The thrust: reach, the half-angle it covers, harm, and the time before the next.
 thrust_reach = 3.5
@@ -50,6 +50,8 @@ throw_speed = 40.0
 throw_harm = 1
 throw_gap = 0.6
 noise_throw = 5.0
+# The part of the spears that hit something and break, lost for good.
+spear_break = 0.25
 # A spear on the ground is picked up by walking over it.
 pickup = 1.5
 # The horn: a noise every squad hears as "horn sounded", and every dinosaur
@@ -160,14 +162,17 @@ throw_gap = 1.2
 # A shout: a loud noise at the squad that draws a predator to it; once a gap.
 shout = 40.0
 shout_gap = 4.0
+# Bait: a squad that lays it takes one meat from the village's stock into
+# the hunt; a predator that smells it eats there this long.
+bait_eat = 10.0
 # A squad whose rule fires shows it over its head this long.
 show_rule = 1.2
 
 # The village's squads, in order: their leader, members and the plan the plan
 # screen starts with. `when` is never, horn, near_N, approach_N (a predator
 # within N yards and closing), wounded_N (a predator under N percent health)
-# or lost (the squad has lost a member). `then` is hold, trap, fight, shout or
-# flee. One hit kills a member.
+# or lost (the squad has lost a member). `then` is hold, trap, fight, shout,
+# bait or flee. One hit kills a member.
 [[squads.roster]]
 leader = "Oru"
 members = 2
@@ -194,6 +199,35 @@ plan = { spot = 2, rules = [
     { when = "near_10", then = "flee" },
     { when = "never", then = "hold" },
 ] }
+
+# The village's stock and what the hunt costs (design, "Hunts that cost").
+[stock]
+# What the village has when the game begins.
+start = { spears = 6, wood = 1, stone = 1, fiber = 2 }
+# The most spears and nets the player takes from the stock into a hunt.
+carry_spears = 4
+carry_nets = 1
+# Yards from the player a material is picked up at.
+pickup = 1.5
+# Where materials lie in the valley each hunt: rects in yards, and how many.
+patches = [
+    { item = "wood", area = [6.0, 30.0, 24.0, 40.0], count = 4 },
+    { item = "stone", area = [120.0, 82.0, 70.0, 18.0], count = 3 },
+    { item = "fiber", area = [70.0, 85.0, 40.0, 30.0], count = 4 },
+]
+# What the plan screen makes, and from what.
+recipes = [
+    { make = "spear", needs = { wood = 1, stone = 1 } },
+    { make = "rope", needs = { fiber = 2 } },
+    { make = "net", needs = { rope = 2, wood = 1 } },
+]
+
+# The net, laid with 1 or the middle button.
+[nets]
+reach = 2.0
+radius = 1.5
+hold = 5.0
+noise = 4.0
 
 [hunt]
 # Duckbills in the herd.
@@ -236,6 +270,8 @@ harm = 0
 give_up = 0.0
 flee_below = 0.0
 prefer_player = 0.0
+meat = 2
+smell = 0.0
 
 [species.raptor]
 predator = true
@@ -265,3 +301,6 @@ flee_below = 0.25
 # It turns from the player to a villager only when the villager is nearer than
 # this part of the player's distance (design, "The player": aggro sticks).
 prefer_player = 0.4
+# A raptor's carcass gives no meat the village eats; it smells bait from far.
+meat = 0
+smell = 45.0

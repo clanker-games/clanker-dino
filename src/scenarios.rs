@@ -15,7 +15,7 @@
 use engine::prelude::*;
 
 use crate::dinos::{Dino, Species, State, Target};
-use crate::squads::Squad;
+use crate::squads::{Squad, Then};
 use crate::{Phase, World, pt, yd};
 
 pub const NAMES: [&str; 7] = ["plan", "hunt", "ravine", "gap", "herd", "duel", "empty"];
@@ -71,9 +71,20 @@ pub fn setup(world: &mut World, start: &str) {
 }
 
 /// The hunt: the herd at pasture, the raptor at its den with what the last
-/// hunt left in it, and every squad of the plan on its spot.
+/// hunt left in it, every squad of the plan on its spot, materials in their
+/// patches, and the spears and nets the player takes from the stock. A squad
+/// with a bait rule takes a piece of meat, if there is one.
 fn hunt(world: &mut World) {
     world.phase = Phase::Hunt;
+    let t = world.tuning.stock.clone();
+    let stock = &mut world.carry.stock;
+    let spears = stock.spears.min(t.carry_spears);
+    let nets = stock.nets.min(t.carry_nets);
+    stock.spears -= spears;
+    stock.nets -= nets;
+    world.player.spears = spears;
+    world.player.nets = nets;
+    crate::stock::scatter(world);
     add_herd(world);
     let den = pt(world.tuning.valley.den);
     let raptor = add_raptor(world, den, std::f32::consts::PI);
@@ -88,6 +99,13 @@ fn hunt(world: &mut World) {
     d.wary = (t.wary * carry.raptor_scars as f32).min(t.wary_most);
     for n in 0..world.plan.squads.len() {
         add_squad(world, n);
+    }
+    for squad in &mut world.squads {
+        let baits = squad.plan.rules.iter().any(|r| r.then == Then::Bait);
+        if baits && world.carry.stock.meat > 0 {
+            world.carry.stock.meat -= 1;
+            squad.meat = 1;
+        }
     }
 }
 

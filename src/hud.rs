@@ -6,9 +6,9 @@ use engine::prelude::*;
 use crate::squads::Doing;
 use crate::{Phase, World};
 
-/// The HUD's bar: a line for each squad, two at least.
+/// The HUD's bar: a line for each squad, three at least.
 pub fn height(world: &World) -> f32 {
-    4.0 + world.squads.len().max(2) as f32 * 10.0
+    4.0 + world.squads.len().max(3) as f32 * 10.0
 }
 
 pub fn draw(world: &World, d: &mut DrawList) {
@@ -49,6 +49,25 @@ pub fn draw(world: &World, d: &mut DrawList) {
         if p.horn_wait == 0 { ink } else { dim },
     )
     .tag("horn", 0);
+    let nets = if p.nets > 0 {
+        format!("nets {} (1: lay)", p.nets)
+    } else {
+        "nets 0".to_string()
+    };
+    d.text(
+        vec2(x + 70.0, 18.0),
+        nets,
+        if p.nets > 0 { ink } else { dim },
+    )
+    .tag("nets", 0);
+    if !world.pouch.is_empty() {
+        d.text(
+            vec2(x + 150.0, 18.0),
+            format!("pouch: {}", world.pouch.text()),
+            ink,
+        )
+        .tag("pouch", 0);
+    }
     for (n, squad) in world.squads.iter().enumerate() {
         let doing = match squad.doing {
             Doing::Hold => "holding",

@@ -5,12 +5,16 @@
 //! the same: a click on a tab picks the squad, on a value changes it (its left
 //! half back, its right half on), on a spot of the map stands the squad there.
 //! The plan stays from one hunt to the next.
+//!
+//! The last tab is the village's crafting (M3): a row for each recipe, and
+//! Space, right or a click on it makes one from the stock.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::squads::{Rule, SquadPlan, SquadsTuning, Then, When};
-use crate::{World, pt, rect_of};
+use crate::stock;
+use crate::{Event, Tuning, World, pt, rect_of};
 
 /// Every squad's plan, the squad shown, and the row picked.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -18,6 +22,8 @@ pub struct Plan {
     pub squads: Vec<SquadPlan>,
     pub tab: usize,
     pub row: usize,
+    /// Recipes on the crafting tab.
+    pub crafts: usize,
 }
 
 /// The row of the squad tabs.
@@ -28,7 +34,8 @@ pub const SPOT_ROW: usize = 1;
 impl Plan {
     /// The roster's plans, each with `slots` rules: the roster's own, then
     /// "never, hold" to fill.
-    pub fn new(tuning: &SquadsTuning) -> Plan {
+    pub fn new(all: &Tuning) -> Plan {
+        let tuning = &all.squads;
         let squads = tuning
             .roster
             .iter()
@@ -48,16 +55,35 @@ impl Plan {
             squads,
             tab: 0,
             row: TAB_ROW,
+            crafts: all.stock.recipes.len(),
         }
     }
 
-    /// The plan of the squad shown.
+    /// The plan of the squad shown, or None on the crafting tab.
     pub fn shown(&self) -> Option<&SquadPlan> {
         self.squads.get(self.tab)
     }
 
-    /// Rows: the tabs, the spot, two for each rule, then Start.
+    /// The crafting tab is shown.
+    pub fn on_craft(&self) -> bool {
+        self.tab == self.squads.len()
+    }
+
+    pub fn tabs(&self) -> usize {
+        self.squads.len() + 1
+    }
+
+    /// The recipe on a row of the crafting tab.
+    pub fn recipe_of(&self, row: usize) -> Option<usize> {
+        (self.on_craft() && row >= 1 && row <= self.crafts).then(|| row - 1)
+    }
+
+    /// Rows: the tabs, then on a squad's tab its spot and two for each rule,
+    /// on the crafting tab a row for each recipe; then Start.
     pub fn rows(&self) -> usize {
+        if self.on_craft() {
+            return 1 + self.crafts + 1;
+        }
         2 + self.shown().map_or(0, |p| p.rules.len()) * 2 + 1
     }
 
@@ -92,9 +118,9 @@ fn cycle<T: PartialEq + Copy>(list: &[T], now: T, by: i32) -> T {
 fn change(world: &mut World, row: usize, by: i32) {
     let tuning = world.tuning.squads.clone();
     let plan = &mut world.plan;
-    let squads = plan.squads.len().max(1) as i32;
+    let tabs = plan.tabs() as i32;
     if row == TAB_ROW {
-        plan.tab = (plan.tab as i32 + by).rem_euclid(squads) as usize;
+        plan.tab = (plan.tab as i32 + by).rem_euclid(tabs) as usize;
         return;
     }
     let pick = plan.rule_of(row);
@@ -123,11 +149,11 @@ fn row_y(i: usize) -> f32 {
     }
 }
 
-/// The squad tabs' left edges and width.
+/// The tabs' left edges and width.
 fn tab_x(n: usize) -> f32 {
-    40.0 + n as f32 * 190.0
+    40.0 + n as f32 * 140.0
 }
-const TAB_W: f32 = 180.0;
+const TAB_W: f32 = 130.0;
 const VALUE_X: f32 = 200.0;
 
 /// The mini-map: the valley at this many pixels a yard, from this corner.
@@ -139,12 +165,19 @@ fn on_map(at: [f32; 2]) -> Vec2 {
 }
 
 /// One step of the plan screen. True when the hunt should start.
-pub fn step(world: &mut World, input: &Input, pressed: &Input) -> bool {
-    let rows = world.plan.rows();
-    for n in 0..world.plan.squads.len().min(9) {
+pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<Event>) -> bool {
+    for n in 0..world.plan.tabs().min(9) {
         if pressed.digit(n + 1) {
             world.plan.tab = n;
+            world.plan.row = world.plan.row.min(world.plan.rows() - 1);
         }
+    }
+    let rows = world.plan.rows();
+    if let Some(recipe) = world.plan.recipe_of(world.plan.row)
+        && (pressed.a || pressed.right)
+    {
+        stock::craft(world, recipe, events);
+        return pressed.start;
     }
     let rule = world.plan.rule_of(world.plan.row);
     if input.shift && (pressed.up || pressed.down) {
@@ -173,14 +206,14 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input) -> bool {
     if pressed.mouse_left
         && let Some((x, y)) = input.pointer
     {
-        start |= click(world, vec2(x as f32, y as f32));
+        start |= click(world, vec2(x as f32, y as f32), events);
     }
     world.plan.row = world.plan.row.min(world.plan.rows() - 1);
     start
 }
 
 /// A click at `p`. True when it was on Start.
-fn click(world: &mut World, p: Vec2) -> bool {
+fn click(world: &mut World, p: Vec2, events: &mut Vec<Event>) -> bool {
     // A spot on the map.
     let spot = world
         .tuning
@@ -188,7 +221,9 @@ fn click(world: &mut World, p: Vec2) -> bool {
         .spots
         .iter()
         .position(|s| on_map(s.at).distance(p) <= 6.0);
-    if let Some(spot) = spot {
+    if let Some(spot) = spot
+        && !world.plan.on_craft()
+    {
         let tab = world.plan.tab;
         if let Some(squad) = world.plan.squads.get_mut(tab) {
             squad.spot = spot;
@@ -203,7 +238,7 @@ fn click(world: &mut World, p: Vec2) -> bool {
     world.plan.row = row;
     if row == TAB_ROW {
         if let Some(n) =
-            (0..world.plan.squads.len()).find(|n| p.x >= tab_x(*n) && p.x < tab_x(*n) + TAB_W)
+            (0..world.plan.tabs()).find(|n| p.x >= tab_x(*n) && p.x < tab_x(*n) + TAB_W)
         {
             world.plan.tab = n;
         }
@@ -211,6 +246,10 @@ fn click(world: &mut World, p: Vec2) -> bool {
     }
     if row + 1 == rows {
         return true;
+    }
+    if let Some(recipe) = world.plan.recipe_of(row) {
+        stock::craft(world, recipe, events);
+        return false;
     }
     if p.x >= VALUE_X {
         let text = value_text(world, row);
@@ -273,16 +312,20 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let pick = Color::hex(0xf0c850);
     d.text_scaled(vec2(40.0, 20.0), "THE PLAN", 3, ink)
         .tag("plan_title", 0);
-    // The squad tabs.
-    for (n, roster) in tuning.roster.iter().enumerate() {
+    // The tabs: each squad's, and the crafting.
+    let mut names: Vec<String> = tuning.roster.iter().map(|r| r.leader.clone()).collect();
+    names.push("Craft".to_string());
+    for (n, name) in names.iter().enumerate() {
         let on = n == plan.tab;
         let x = tab_x(n);
-        let text = format!("{} {} ({})", n + 1, roster.leader, roster.members);
+        let text = format!("{} {}", n + 1, name);
         let color = if on { pick } else { dim };
         d.text_scaled(vec2(x, row_y(TAB_ROW)), text, 2, color)
             .tag("plan_tab", n as u32);
-        let line = if on {
+        let line = if on && n < tuning.roster.len() {
             squad_color(n)
+        } else if on {
+            pick
         } else {
             dim.with_alpha(80)
         };
@@ -292,6 +335,12 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if plan.row == TAB_ROW {
         d.text_scaled(vec2(20.0, row_y(TAB_ROW)), ">", 2, pick)
             .tag("plan_cursor", 0);
+    }
+    draw_map(world, d);
+    draw_foot(world, d);
+    if plan.on_craft() {
+        draw_craft(world, d);
+        return;
     }
     let Some(squad) = plan.shown() else { return };
     let members = tuning.roster.get(plan.tab).map_or(0, |r| r.members);
@@ -334,7 +383,70 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.text_scaled(vec2(VALUE_X, y), shown, 2, if on { pick } else { ink })
             .tag("plan_value", i as u32);
     }
-    draw_map(world, d);
+}
+
+/// The crafting tab: the stock, and a row for each recipe.
+fn draw_craft(world: &World, d: &mut DrawList) {
+    let plan = &world.plan;
+    let ink = Color::hex(0xe8e0c8);
+    let dim = Color::hex(0x8a8670);
+    let pick = Color::hex(0xf0c850);
+    let stock = &world.carry.stock;
+    d.text(
+        vec2(44.0, 84.0),
+        format!("The village has: {}.", stock.text()),
+        dim,
+    )
+    .tag("plan_stock", 0);
+    for (n, recipe) in world.tuning.stock.recipes.iter().enumerate() {
+        let i = n + 1;
+        let y = row_y(i);
+        let on = i == plan.row;
+        if on {
+            d.text_scaled(vec2(20.0, y), ">", 2, pick)
+                .tag("plan_cursor", 0);
+        }
+        let have = stock.get(recipe.make);
+        d.text_scaled(
+            vec2(44.0, y),
+            format!("{} {have}", recipe.make.name()),
+            2,
+            dim,
+        )
+        .tag("plan_row", i as u32);
+        let mut left = *stock;
+        let can = left.take(&recipe.needs);
+        let color = match (on, can) {
+            (_, false) => dim.with_alpha(140),
+            (true, true) => pick,
+            (false, true) => ink,
+        };
+        d.text_scaled(
+            vec2(VALUE_X, y),
+            format!("make: {}", recipe.needs.text()),
+            2,
+            color,
+        )
+        .tag("plan_value", i as u32);
+    }
+    let start = plan.rows() - 1;
+    let y = row_y(start);
+    if plan.row == start {
+        d.text_scaled(vec2(20.0, y), ">", 2, pick)
+            .tag("plan_cursor", 0);
+    }
+    d.text_scaled(
+        vec2(VALUE_X, y),
+        "START THE HUNT",
+        2,
+        if plan.row == start { pick } else { ink },
+    )
+    .tag("plan_value", start as u32);
+}
+
+/// Under the rows: the tally, what the hunt takes, and the keys.
+fn draw_foot(world: &World, d: &mut DrawList) {
+    let dim = Color::hex(0x8a8670);
     let c = &world.carry;
     let mut tally = format!("Hunts {}  won {}  lost {}", c.hunts, c.won, c.lost);
     if let Some(h) = c.raptor_health {
@@ -343,16 +455,25 @@ pub fn draw(world: &World, d: &mut DrawList) {
             c.raptor_spears
         ));
     }
-    d.text(vec2(40.0, 262.0), tally, dim).tag("plan_tally", 0);
+    d.text(vec2(40.0, 252.0), tally, dim).tag("plan_tally", 0);
+    let t = &world.tuning.stock;
+    let takes = format!(
+        "The hunt takes {} of {} spears, {} of {} nets.",
+        c.stock.spears.min(t.carry_spears),
+        c.stock.spears,
+        c.stock.nets.min(t.carry_nets),
+        c.stock.nets
+    );
+    d.text(vec2(40.0, 264.0), takes, dim).tag("plan_takes", 0);
     let help = [
         "Up/down pick a row, left/right change it,",
-        "1-3 pick a squad, Shift+up/down move a rule,",
+        "1-4 pick a tab, Shift+up/down move a rule,",
         "click a value or a spot on the map. Enter: hunt.",
         "Hunt: WASD, Space sprint, X dodge, Shift horn,",
-        "left click thrust, right click throw.",
+        "click thrust/throw, 1 or middle click: net.",
     ];
     for (i, line) in help.iter().enumerate() {
-        d.text(vec2(40.0, 280.0 + i as f32 * 12.0), *line, dim)
+        d.text(vec2(40.0, 282.0 + i as f32 * 12.0), *line, dim)
             .tag("plan_help", i as u32);
     }
 }

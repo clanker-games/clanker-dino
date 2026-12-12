@@ -17,6 +17,10 @@ v0.3, dated today, and commits nothing. -->
 - Squads can fight with their own spears, shout to draw a predator, or run when they lose one.
 - Spears are thrust and thrown, stick in what they hit, and are picked up off the ground or the carcass.
 - A raptor that gets away keeps its wounds and your spears, and is warier next time.
+- The village keeps a stock between hunts. Spears come from it, can break, and are lost if the hunt is.
+- Pick up wood, stone and fiber in the valley, and meat from a kill, and craft spears, rope and nets before a hunt.
+- Lay a net to hold a dinosaur for a few seconds, or have a squad lay meat as bait at its trap.
+- The game saves after each hunt and after crafting.
 
 ## Interface
 

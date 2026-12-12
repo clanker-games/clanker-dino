@@ -71,6 +71,10 @@ pub struct SpeciesTuning {
     /// A predator turns from the player to a villager only when the villager is
     /// nearer than this part of the player's distance.
     pub prefer_player: f32,
+    /// Meat its carcass gives.
+    pub meat: u32,
+    /// Yards it smells bait from; 0 for a dinosaur that does not take it.
+    pub smell: f32,
 }
 
 impl SpeciesTuning {
@@ -154,6 +158,8 @@ pub struct Dino {
     pub wait: u32,
     /// Where it was a step ago, so a squad can tell it is closing.
     pub last: Vec2,
+    /// Meat on its carcass, set when it dies.
+    pub meat: u32,
 }
 
 impl Dino {
@@ -177,6 +183,7 @@ impl Dino {
             goal: pos,
             wait: 0,
             last: pos,
+            meat: 0,
         }
     }
 
@@ -254,6 +261,8 @@ pub struct Ctx<'a> {
     pub noise: &'a NoiseTuning,
     pub valley: &'a ValleyTuning,
     pub rng_roll: f32,
+    /// Bait lying in the valley.
+    pub baits: &'a [Vec2],
 }
 
 /// The strongest noise of the player's it hears this step, and where.
@@ -444,6 +453,9 @@ fn herbivore(
         }
     }
 }
+
+/// Yards from bait a predator eats it at.
+pub const EAT_REACH: f32 = 1.5;
 
 /// Grazing, or a predator's patrol: walk to a goal, wait, pick the next. A
 /// herbivore's goals are in the pasture; a predator's on a ring round it.
@@ -644,6 +656,22 @@ fn predator(
                 dino.begin(State::Alert, steps(row.alert_time), events);
                 return None;
             }
+            // Bait it smells: it goes to it, and stays there eating.
+            let bait = ctx
+                .baits
+                .iter()
+                .filter(|b| b.distance(dino.pos) <= dino.ring(row.smell))
+                .min_by(|a, b| a.distance(dino.pos).total_cmp(&b.distance(dino.pos)));
+            if let Some(b) = bait {
+                let to = *b - dino.pos;
+                if to.length() > yd(EAT_REACH) {
+                    dino.go(to, row.amble * 2.0, row, ctx.valley);
+                } else {
+                    dino.turn_toward(to, row.turn);
+                    dino.goal = dino.pos;
+                }
+                return None;
+            }
             graze(dino, row, ctx);
         }
     }
@@ -674,6 +702,7 @@ pub fn hurt(
     if dino.health == 0 {
         dino.begin(State::Dead, 0, events);
         dino.target = None;
+        dino.meat = row.meat;
         events.push(Event::DinoKilled {
             dino: dino.id,
             species: dino.species,
@@ -692,6 +721,14 @@ pub fn hurt(
         dino.begin(State::Chase, 0, events);
     }
     false
+}
+
+/// Caught in a net: held where it stands for `hold` steps, unharmed.
+pub fn tangle(dino: &mut Dino, hold: u32, events: &mut Vec<Event>) {
+    if !dino.alive() {
+        return;
+    }
+    dino.begin(State::Stunned, hold, events);
 }
 
 /// A trap landed on it from `from`: harm, then stunned where it stands.
