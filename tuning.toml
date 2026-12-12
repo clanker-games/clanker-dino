@@ -6,7 +6,7 @@
 bg_color = "#1c2418"
 # Where the game starts: plan (the plan screen, then the hunt), or a scenario
 # for tuning and tests (src/scenarios.rs): hunt, ravine, gap, herd, duel or empty.
-start = "plan"
+start = "village"
 # Every dinosaur's rings and every squad's rules over the view, while tuning.
 # Always in the debug layer, which `cargo sim ... --overlay` shows.
 show_rings = false
@@ -228,6 +228,66 @@ reach = 2.0
 radius = 1.5
 hold = 5.0
 noise = 4.0
+
+# The village (M4): one screen, 160 by 90 yards. The player walks in it between
+# hunts; a station's mat opens the plan screen on its tab, and the gate on the
+# east edge sets out for the valley.
+[village]
+start = [64.0, 52.0]
+home = [146.0, 45.0]
+gate = [154.0, 38.0, 6.0, 14.0]
+huts = [
+    [12.0, 12.0, 20.0, 12.0],
+    [40.0, 8.0, 16.0, 12.0],
+    [10.0, 62.0, 18.0, 12.0],
+    [40.0, 76.0, 26.0, 10.0],
+    [100.0, 68.0, 16.0, 12.0],
+]
+fire = [70.0, 45.0]
+stations = [
+    { name = "Hunt board", kind = "board", area = [112.0, 24.0, 14.0, 8.0] },
+    { name = "Workbench", kind = "bench", area = [30.0, 36.0, 14.0, 8.0] },
+    { name = "Longhouse", kind = "longhouse", area = [46.0, 64.0, 14.0, 8.0] },
+]
+# Yards from the valley's trail home that turn the hunt back.
+trail = 6.0
+# People at home at the start, not in a squad, and how many more each hunt.
+population = 4
+growth = 2
+# New leaders, in turn, when one falls.
+names = ["Ama", "Kesh", "Lio", "Runa", "Tavi", "Wen", "Joro", "Sefa"]
+
+# Each upgrade's effect for each level (members: every squad holds `by` more;
+# slots: every squad has `by` more rules; rack: the hunt carries `by` more
+# spears; growth: the village grows by `by` more each hunt), and each level's
+# cost from the stock, in order.
+[[village.upgrades]]
+name = "Spear drill"
+effect = "members"
+by = 1
+costs = [
+    { wood = 2, stone = 2 },
+    { wood = 4, stone = 3, rope = 1 },
+    { wood = 6, stone = 4, rope = 2 },
+]
+
+[[village.upgrades]]
+name = "Rule post"
+effect = "slots"
+by = 1
+costs = [{ wood = 3, rope = 2 }]
+
+[[village.upgrades]]
+name = "Spear rack"
+effect = "rack"
+by = 2
+costs = [{ wood = 3 }]
+
+[[village.upgrades]]
+name = "Longhouse"
+effect = "growth"
+by = 1
+costs = [{ wood = 4, stone = 2, meat = 2 }, { wood = 6, stone = 4, meat = 4 }]
 
 [hunt]
 # Duckbills in the herd.

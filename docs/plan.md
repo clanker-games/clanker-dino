@@ -4,7 +4,7 @@ The milestones are in `design.md`. This is where the work stands.
 
 ## Status, 2026-12-12
 
-**M1, the ravine hunt, M2, plans, and M3, hunts that cost, are built and their checks pass headless. Nobody has played any of them yet:** the owner plays them on Monday 2026-12-14 at the earliest. M4 is next.
+**M1, the ravine hunt, M2, plans, M3, hunts that cost, and M4, the village, are built and their checks pass headless. Nobody has played any of them yet:** the owner plays them on Monday 2026-12-14 at the earliest. M5 is next.
 
 The project was made from the engine's template by hand: the engine's `cargo new-game` could not build on the agent's machine, which has no ALSA, so `template/` was filled as `crates/ship/src/new_game.rs` fills it.
 
@@ -44,6 +44,17 @@ What M3 adds:
 
 The M3 checks, in `tests/costs.rs`: the hunt takes its spears and nets from the stock, and an empty stock sends the player out with none; the patches scatter all three materials and walking over one picks it up; the craft tab makes a spear, rope twice and a net, and refuses one it lacks the stock for; a net holds the raptor its 5 s and then tears; a squad's bait draws the raptor under the boulders, and with no one about it eats the bait; a won hunt brings home the pouch, the spears and the meat, and a lost one drops the pouch; with `spear_break` at 1 every spear that hits breaks and the count holds; a save loads the stock and the plan. M1's played lure still wins with spears that break.
 
+What M4 adds:
+
+- `village.rs`: the village, one screen of 160 by 90 yards that the game opens in. The player walks in it (no sprint, no spears); huts stand in the way. Three stations, each a mat to stand on and press Enter or Space: the hunt board opens the plan on the squads, the workbench on the crafting, the longhouse on a new Home tab. Walking out of the gate on the east edge sets out: the hunt starts in the valley as before.
+- The way back: in the valley, walking onto the trail home at the south-west corner (6 yards from it) gives the hunt up. Everyone walks home with what they carry, the pouch too, and the field's spears stay out; the raptor keeps its wounds. A won or lost hunt ends as before, and Enter then goes home.
+- Crews: the village keeps each squad's leader, its living members and the leader's hunts. The hunt's dead are counted when it ends. The leader is the last of a squad to die: a blow at the leader kills another member while one is on the field. A fallen leader is remembered by name and the next of `[village] names` leads. A squad with nobody left stays home.
+- Refill: coming home, the village grows by 2 and each squad refills up to its size from the people at home (4 at the start).
+- `plan.rs`: the Home tab (5): four upgrades bought from the stock (Spear drill: every squad holds one more, three levels; Rule post: a fourth rule; Spear rack: two more spears a hunt; Longhouse: the village grows one more a hunt, two levels), and the spears and nets the hunt takes. Opened from the village the last row reads "Back to the village"; the squad tabs say how seasoned each leader is.
+- `lib.rs`: a Village phase, and `go_home`, which counts nothing new but refills and puts the player inside the gate. The save keeps the crews, the people, the dead, the upgrades and the gear, and loads into the village.
+
+The M4 checks, in `tests/village.rs`: each station opens its tab and Enter comes back; huts stand in the way; the Spear drill costs its stock, grows every squad, cannot be bought without the stock, and the village fills the new places; a member killed is counted and refilled at home from the people; a blow at the leader kills the other first, a fallen leader is named among the dead and the next name leads the next hunt, and the leaders who lived gain a hunt; a squad with nobody left stays home; the trail home turns the hunt back with the pouch; the Rule post gives every squad a fourth rule; the hunt takes the gear set in the longhouse, which steps only as far as the hunt may carry; a save keeps all of it. The new game opens in the village and the gate starts the hunt (`world.rs`).
+
 Not checked: how any of it feels. Nothing has been played, and `cargo sim`, `cargo play` and `cargo lint` were not run (no ALSA on the agent's machine).
 
 ## Defaults chosen
@@ -67,6 +78,11 @@ Picked by the agent on 2026-12-12 for the open questions of `design.md`, pending
 - **What a lost hunt keeps:** what is in hand and the squads' unused meat. The pouch and the field's spears are lost, so running costs something.
 - **Bait:** a squad carries 1 meat if its rules lay bait and the stock has any; the raptor's smell is 45 yards and it eats for 10 s. The duckbill gives 2 meat and the raptor none, so meat comes from the herd. The net is laid by the player, not a squad.
 - **Saving:** after a hunt and after crafting. A loaded game starts on the plan screen.
+- **One map or regions (open question 2):** regions joined by trails. The village is its own screen; its gate leads to the valley, and the valley's trail home leads back. M5 adds regions the same way, and fast travel between their trail heads.
+- **The village's numbers:** 4 people at home at the start, 2 more each hunt, and squads refill fully on coming home if there are people, which is the design's "about one hunt's downtime".
+- **Upgrades:** the four above and their costs are a first guess, in `[[village.upgrades]]`. Squads keep three rule slots from the start, as in M2, and the Rule post adds a fourth (the design had two growing to four).
+- **Coming home after a win or a loss** is Enter, not a walk back; only giving up is walked.
+- **Leaders:** the leader is the first member; veterancy is counted and shown but changes nothing yet.
 - **Wounds between hunts:** in M1 a "day" is one hunt. A raptor that lives heals a third of its health and keeps the spears in it, and its rings widen by a quarter for each hunt it was hurt in, up to double.
 
 ## Tuning notes from the headless runs

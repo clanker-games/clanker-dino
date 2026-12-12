@@ -23,6 +23,7 @@ pub mod squads;
 pub mod stock;
 pub mod traps;
 pub mod valley;
+pub mod village;
 
 use camera::CameraTuning;
 use dinos::{Dino, Species, SpeciesTable};
@@ -82,6 +83,7 @@ pub struct Tuning {
     pub squads: SquadsTuning,
     pub stock: StockTuning,
     pub nets: NetTuning,
+    pub village: village::VillageTuning,
     pub hunt: HuntTuning,
     pub species: SpeciesTable,
 }
@@ -108,18 +110,29 @@ pub struct HuntTuning {
     pub wary_most: f32,
 }
 
+/// How a hunt ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ending {
+    Won,
+    Lost,
+    Left,
+}
+
 /// Where the game is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Phase {
-    /// The plan screen: where each squad stands and its rules.
+    /// The village, walked in between hunts.
+    Village,
+    /// The plan screen: where each squad stands and its rules, the crafting
+    /// and the village's upgrades and gear.
     Plan,
     Hunt,
     /// The raptor is dead: a moment, then the hunt is won.
     Won,
     /// The player is down: the squads run home, then the hunt is lost.
     Rout,
-    /// The hunt is over; `start` goes back to the plan screen.
+    /// The hunt is over; `start` goes home to the village.
     Over,
 }
 
@@ -138,6 +151,28 @@ pub struct Carry {
     pub hunts: u32,
     pub won: u32,
     pub lost: u32,
+    /// Hunts the player turned back from on the trail home.
+    #[serde(default)]
+    pub left: u32,
+    /// Each squad as the village keeps it (M4).
+    #[serde(default)]
+    pub crews: Vec<village::Crew>,
+    /// People at home, not in a squad.
+    #[serde(default)]
+    pub population: u32,
+    /// Villagers killed on hunts, and the leaders among them by name.
+    #[serde(default)]
+    pub fallen: u32,
+    #[serde(default)]
+    pub fallen_leaders: Vec<String>,
+    /// The next of `[village] names` to lead.
+    #[serde(default)]
+    pub next_name: u32,
+    /// Each upgrade's level, in the order of `[[village.upgrades]]`.
+    #[serde(default)]
+    pub upgrades: Vec<u32>,
+    #[serde(default)]
+    pub loadout: village::Loadout,
 }
 
 impl Carry {
@@ -145,6 +180,22 @@ impl Carry {
     pub fn new(tuning: &Tuning) -> Carry {
         Carry {
             stock: tuning.stock.start,
+            crews: tuning
+                .squads
+                .roster
+                .iter()
+                .map(|r| village::Crew {
+                    leader: r.leader.clone(),
+                    members: r.members,
+                    veteran: 0,
+                })
+                .collect(),
+            population: tuning.village.population,
+            upgrades: vec![0; tuning.village.upgrades.len()],
+            loadout: village::Loadout {
+                spears: tuning.stock.carry_spears,
+                nets: tuning.stock.carry_nets,
+            },
             ..Carry::default()
         }
     }
@@ -173,6 +224,23 @@ pub enum Event {
     },
     HuntWon,
     HuntLost,
+    /// The player walked back onto the trail home before the hunt was done.
+    HuntLeft,
+    CameHome {
+        /// Members the squads took on from the village.
+        refilled: u32,
+    },
+    Upgraded {
+        upgrade: u32,
+        level: u32,
+    },
+    /// A squad's leader fell; the next name leads it.
+    LeaderFell {
+        squad: u32,
+    },
+    StationOpened {
+        station: u32,
+    },
     DinoState {
         dino: u32,
         state: dinos::State,
@@ -492,7 +560,12 @@ impl World {
     fn step_ending(&mut self, events: &mut Vec<Event>) {
         match self.phase {
             Phase::Hunt => {
-                if self.player.down {
+                if village::at_trail(self) && !self.player.down {
+                    // Back on the trail home: the hunt is given up, and
+                    // everyone walks home with what they carry.
+                    self.end_hunt(Ending::Left, events);
+                    self.go_home(events);
+                } else if self.player.down {
                     self.set_phase(Phase::Rout);
                     squads::rout(self);
                     events.push(Event::PlayerDown);
@@ -501,10 +574,10 @@ impl World {
                 }
             }
             Phase::Won if self.phase_time >= steps(self.tuning.hunt.won_time) => {
-                self.end_hunt(true, events);
+                self.end_hunt(Ending::Won, events);
             }
             Phase::Rout if self.phase_time >= steps(self.tuning.hunt.rout_time) => {
-                self.end_hunt(false, events);
+                self.end_hunt(Ending::Lost, events);
             }
             _ => {}
         }
@@ -515,19 +588,40 @@ impl World {
         self.phase_time = 0;
     }
 
-    /// The hunt is over: what comes home, the tally, and what the raptor
-    /// keeps. The spears in hand and the nets not laid come home either way,
-    /// and the squads' unused meat. A win brings the field home too: the
-    /// spears and nets on it and in the dead, their meat, and what the player
-    /// gathered. A loss drops the pouch.
-    fn end_hunt(&mut self, won: bool, events: &mut Vec<Event>) {
+    /// Home to the village after a hunt: the village grows, the squads
+    /// refill from it, and the player stands inside the gate.
+    pub fn go_home(&mut self, events: &mut Vec<Event>) {
+        let seed = u64::from(self.rng.u32()) | (u64::from(self.rng.u32()) << 32);
+        let mut carry = self.carry.clone();
+        let refilled = village::refill(&mut carry, &self.tuning);
+        let mut plan = self.plan.clone();
+        plan.back = true;
+        let tuning = self.tuning.clone();
+        let prev = self.prev_input;
+        *self = World::begin(seed, tuning, carry, Some(plan), "home");
+        self.prev_input = prev;
+        events.push(Event::CameHome { refilled });
+    }
+
+    /// The hunt is over: what comes home, the dead counted, the tally, and
+    /// what the raptor keeps. The spears in hand and the nets not laid come
+    /// home either way, and the squads' unused meat. A win brings the field
+    /// home too: the spears and nets on it and in the dead, their meat, and
+    /// what the player gathered. A loss drops the pouch; turning back keeps
+    /// it and leaves the field.
+    fn end_hunt(&mut self, ending: Ending, events: &mut Vec<Event>) {
+        let won = ending == Ending::Won;
         self.set_phase(Phase::Over);
+        village::count_dead(self, events);
         let mut home = Stock {
             spears: self.player.spears,
             nets: self.player.nets,
             meat: self.squads.iter().map(|s| s.meat).sum(),
             ..Stock::default()
         };
+        if ending == Ending::Left {
+            home.add(&self.pouch);
+        }
         if won {
             home.add(&self.pouch);
             home.spears += self.spears.ground.len() as u32
@@ -563,6 +657,9 @@ impl World {
             self.carry.raptor_spears = 0;
             self.carry.raptor_scars = 0;
             events.push(Event::HuntWon);
+        } else if ending == Ending::Left {
+            self.carry.left += 1;
+            events.push(Event::HuntLeft);
         } else {
             self.carry.lost += 1;
             events.push(Event::HuntLost);
@@ -613,14 +710,29 @@ impl Game for World {
         self.phase_time += 1;
         self.noises.begin_step(&self.tuning.noise);
         match self.phase {
+            Phase::Village => match village::step(self, input, &pressed) {
+                village::Step::Open(n) => {
+                    self.plan.tab = village::tab_of(self, n);
+                    self.plan.row = plan::TAB_ROW;
+                    self.plan.back = true;
+                    self.set_phase(Phase::Plan);
+                    events.push(Event::StationOpened { station: n as u32 });
+                }
+                village::Step::Out => self.start_hunt(events),
+                village::Step::Stay => {}
+            },
             Phase::Plan => {
                 if plan::step(self, input, &pressed, events) {
-                    self.start_hunt(events);
+                    if self.plan.back {
+                        self.set_phase(Phase::Village);
+                    } else {
+                        self.start_hunt(events);
+                    }
                 }
             }
             Phase::Over => {
                 if pressed.start || pressed.a {
-                    self.set_phase(Phase::Plan);
+                    self.go_home(events);
                 }
             }
             _ => {
@@ -635,6 +747,12 @@ impl Game for World {
         d.clear(self.tuning.bg_color);
         if self.phase == Phase::Plan {
             plan::draw(self, d);
+            return;
+        }
+        if self.phase == Phase::Village {
+            village::draw(self, d);
+            player::draw(self, d);
+            village::draw_hud(self, d);
             return;
         }
         d.camera(self.camera);
@@ -664,7 +782,11 @@ impl Game for World {
     fn saves(event: &Event) -> bool {
         matches!(
             event,
-            Event::HuntWon | Event::HuntLost | Event::Crafted { .. }
+            Event::HuntWon
+                | Event::HuntLost
+                | Event::Crafted { .. }
+                | Event::CameHome { .. }
+                | Event::Upgraded { .. }
         )
     }
 
@@ -687,7 +809,14 @@ impl Game for World {
         }
         let mut plan = Plan::new(&tuning);
         plan.squads = kept.plan;
-        Ok(World::begin(seed, tuning, kept.carry, Some(plan), "plan"))
+        plan.back = true;
+        Ok(World::begin(
+            seed,
+            tuning,
+            kept.carry,
+            Some(plan),
+            "village",
+        ))
     }
 
     fn set_tuning(&mut self, tuning: Tuning) {

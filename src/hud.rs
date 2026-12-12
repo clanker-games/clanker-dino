@@ -90,9 +90,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
         Phase::Won => Some("THE RAPTOR IS DOWN".to_string()),
         Phase::Rout => Some("YOU ARE DOWN. THE SQUADS RUN.".to_string()),
         Phase::Over => Some(if world.raptor().is_some_and(|r| !r.alive()) {
-            "HUNT WON. Enter for the next plan.".to_string()
+            "HUNT WON. Enter to go home.".to_string()
         } else {
-            "HUNT LOST. Enter for the next plan.".to_string()
+            "HUNT LOST. Enter to go home.".to_string()
         }),
         _ => None,
     };

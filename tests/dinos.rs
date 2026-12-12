@@ -168,7 +168,8 @@ fn the_herd_flees_together() {
 #[test]
 fn a_still_player_far_off_is_not_found() {
     let mut world = common::world("hunt");
-    world.player.pos = pt([10.0, 125.0]);
+    // Far off in the south-west, short of the trail home.
+    world.player.pos = pt([16.0, 118.0]);
     common::hold(&mut world, Input::NONE, 60 * 20);
     assert!(world.raptor().unwrap().target.is_none());
 }

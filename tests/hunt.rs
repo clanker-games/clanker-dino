@@ -147,15 +147,18 @@ fn going_down_loses_the_hunt_and_the_squad_runs() {
     assert!(routed);
     assert_eq!(world.phase, Phase::Over);
     assert_eq!(world.carry.lost, 1);
-    // Enter goes back to the plan, and the plan is kept.
-    common::step(
+    // Enter goes home to the village, and the plan is kept.
+    let plan = world.plan.squads.clone();
+    let events = common::step(
         &mut world,
         Input {
             start: true,
             ..Input::NONE
         },
     );
-    assert_eq!(world.phase, Phase::Plan);
+    assert_eq!(world.phase, Phase::Village);
+    assert!(events.iter().any(|e| matches!(e, Event::CameHome { .. })));
+    assert_eq!(world.plan.squads, plan);
 }
 
 #[test]
@@ -182,6 +185,7 @@ fn a_raptor_that_lives_keeps_its_wounds_and_is_warier_next_hunt() {
     assert!(over);
     assert_eq!(world.carry.raptor_health, Some(2));
     assert_eq!(world.carry.raptor_scars, 1);
+    // Home, then out of the gate again.
     common::step(
         &mut world,
         Input {
@@ -189,20 +193,8 @@ fn a_raptor_that_lives_keeps_its_wounds_and_is_warier_next_hunt() {
             ..Input::NONE
         },
     );
-    common::step(
-        &mut world,
-        Input {
-            start: false,
-            ..Input::NONE
-        },
-    );
-    common::step(
-        &mut world,
-        Input {
-            start: true,
-            ..Input::NONE
-        },
-    );
+    assert_eq!(world.phase, Phase::Village);
+    common::set_out(&mut world);
     assert_eq!(world.phase, Phase::Hunt);
     let r = world.raptor().unwrap();
     let t = &world.tuning;

@@ -2,6 +2,8 @@
 //! itself, or a scenario that puts the pieces where a test or a tuning session
 //! wants them.
 //!
+//! - `village`: the village at the start of the game, by the fire.
+//! - `home`: the village on coming home, inside the gate.
 //! - `plan`: the plan screen, then the hunt.
 //! - `hunt`: the hunt with the plan's squads, the herd and the raptor.
 //! - `ravine`: the player in the ravine's west end with the raptor chasing,
@@ -18,7 +20,9 @@ use crate::dinos::{Dino, Species, State, Target};
 use crate::squads::{Squad, Then};
 use crate::{Phase, World, pt, yd};
 
-pub const NAMES: [&str; 7] = ["plan", "hunt", "ravine", "gap", "herd", "duel", "empty"];
+pub const NAMES: [&str; 9] = [
+    "village", "home", "plan", "hunt", "ravine", "gap", "herd", "duel", "empty",
+];
 
 pub fn setup(world: &mut World, start: &str) {
     match start {
@@ -64,6 +68,17 @@ pub fn setup(world: &mut World, start: &str) {
         "empty" => {
             world.phase = Phase::Hunt;
         }
+        "village" => {
+            world.phase = Phase::Village;
+            world.plan.back = true;
+            world.player.pos = pt(world.tuning.village.start);
+        }
+        "home" => {
+            world.phase = Phase::Village;
+            world.plan.back = true;
+            world.player.pos = crate::village::home(&world.tuning);
+            world.player.aim = std::f32::consts::PI;
+        }
         _ => {
             world.phase = Phase::Plan;
         }
@@ -76,10 +91,8 @@ pub fn setup(world: &mut World, start: &str) {
 /// with a bait rule takes a piece of meat, if there is one.
 fn hunt(world: &mut World) {
     world.phase = Phase::Hunt;
-    let t = world.tuning.stock.clone();
+    let (spears, nets) = crate::village::taken(&world.carry, &world.tuning);
     let stock = &mut world.carry.stock;
-    let spears = stock.spears.min(t.carry_spears);
-    let nets = stock.nets.min(t.carry_nets);
     stock.spears -= spears;
     stock.nets -= nets;
     world.player.spears = spears;
@@ -135,13 +148,24 @@ fn add_raptor(world: &mut World, pos: Vec2, heading: f32) -> usize {
 }
 
 /// The roster's squad `n`, with the plan's rules for it, on its spot.
+/// Squad `n` of the plan, as the village keeps its crew: its leader and its
+/// living members. A squad with none stays home.
 fn add_squad(world: &mut World, n: usize) {
     let tuning = world.tuning.squads.clone();
     let (Some(roster), Some(plan)) = (tuning.roster.get(n), world.plan.squads.get(n)) else {
         return;
     };
+    let mut roster = roster.clone();
+    if let Some(crew) = world.carry.crews.get(n) {
+        roster.leader = crew.leader.clone();
+        roster.members = crew.members;
+    }
+    if roster.members == 0 {
+        return;
+    }
     let plan = plan.clone();
     let id = world.ids.next_id();
-    let squad = Squad::new(id, roster, plan, &tuning, &mut world.ids);
+    let mut squad = Squad::new(id, &roster, plan, &tuning, &mut world.ids);
+    squad.crew = n;
     world.squads.push(squad);
 }

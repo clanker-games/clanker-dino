@@ -238,6 +238,8 @@ pub struct Squad {
     pub shout_wait: u32,
     /// Meat it carries for bait, from the village's stock.
     pub meat: u32,
+    /// Its crew in the village, by its place in the roster.
+    pub crew: usize,
 }
 
 /// A member's radius, in pixels.
@@ -273,6 +275,7 @@ impl Squad {
             trap: None,
             shout_wait: 0,
             meat: 0,
+            crew: 0,
         }
     }
 
@@ -604,8 +607,18 @@ fn shout(world: &mut World, i: usize, rule: usize, events: &mut Vec<Event>) {
 }
 
 /// A member struck by a predator dies.
+/// A blow that kills member `id`. The leader, the first member, is the last
+/// of a squad to die (design, "Leader rules"): while another lives, that one
+/// takes the blow.
 pub fn kill_member(world: &mut World, id: u32, events: &mut Vec<Event>) {
     for squad in &mut world.squads {
+        let leader = squad.members.first().map(|m| m.id);
+        let mut id = id;
+        if leader == Some(id)
+            && let Some(other) = squad.members.iter().skip(1).find(|m| m.alive && m.on_field)
+        {
+            id = other.id;
+        }
         if let Some(m) = squad.members.iter_mut().find(|m| m.id == id && m.alive) {
             m.alive = false;
             // Its spears fall where it fell.

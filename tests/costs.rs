@@ -346,5 +346,5 @@ fn a_save_after_crafting_loads_the_village_and_the_plan() {
     let loaded = World::load(7, tuning, &save).expect("loads");
     assert_eq!(loaded.carry, world.carry);
     assert_eq!(loaded.plan.squads, world.plan.squads);
-    assert_eq!(loaded.phase, Phase::Plan);
+    assert_eq!(loaded.phase, Phase::Village);
 }

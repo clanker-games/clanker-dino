@@ -20,16 +20,10 @@ fn the_assets_folder_is_the_asset_list_and_it_loads() {
 }
 
 #[test]
-fn the_game_opens_on_the_plan_screen_and_enter_starts_the_hunt() {
+fn the_game_opens_in_the_village_and_the_gate_starts_the_hunt() {
     let mut world = World::new(1, Tuning::default());
-    assert_eq!(world.phase, Phase::Plan);
-    let events = common::step(
-        &mut world,
-        Input {
-            start: true,
-            ..Input::NONE
-        },
-    );
+    assert_eq!(world.phase, Phase::Village);
+    let events = common::set_out(&mut world);
     assert_eq!(world.phase, Phase::Hunt);
     assert!(
         events

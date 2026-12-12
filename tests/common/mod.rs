@@ -68,6 +68,20 @@ pub fn pointer_at(world: &World, at: Vec2) -> Option<(i32, i32)> {
     Some((on.x.round() as i32, on.y.round() as i32))
 }
 
+/// From the village, walks out of the gate until the hunt starts, and the
+/// events of the step it did.
+pub fn set_out(world: &mut World) -> Vec<Event> {
+    let gate = dino::rect_of(world.tuning.village.gate).center();
+    for _ in 0..60 * 60 {
+        let input = toward(world, gate);
+        let events = step(world, input);
+        if world.phase == dino::Phase::Hunt {
+            return events;
+        }
+    }
+    panic!("never got out of the gate");
+}
+
 /// Input that moves the player toward `to`, the directions it needs.
 pub fn toward(world: &World, to: Vec2) -> Input {
     let d = to - world.player.pos;

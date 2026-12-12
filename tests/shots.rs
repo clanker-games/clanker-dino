@@ -137,4 +137,22 @@ fn shots() {
     world.dinos[i].pos = at;
     common::hold(&mut world, Input::NONE, 20);
     shot(&world, "net");
+    // M4: the village, the player on the workbench's mat, and the longhouse's
+    // tab after a hunt that cost a leader.
+    let mut world = common::world("village");
+    let mat = dino::rect_of(world.tuning.village.stations[1].area).center();
+    world.player.pos = mat;
+    common::step(&mut world, Input::NONE);
+    shot(&world, "village");
+    let mut world = common::world("village");
+    world.carry.fallen = 3;
+    world.carry.fallen_leaders.push("Oru".to_string());
+    world.carry.crews[0].leader = "Ama".to_string();
+    world.carry.crews[1].veteran = 2;
+    world.carry.stock.wood = 4;
+    world.carry.stock.stone = 2;
+    world.phase = dino::Phase::Plan;
+    world.plan.tab = world.plan.squads.len() + 1;
+    world.plan.row = 1;
+    shot(&world, "longhouse");
 }

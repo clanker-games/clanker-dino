@@ -21,6 +21,10 @@ v0.3, dated today, and commits nothing. -->
 - Pick up wood, stone and fiber in the valley, and meat from a kill, and craft spears, rope and nets before a hunt.
 - Lay a net to hold a dinosaur for a few seconds, or have a squad lay meat as bait at its trap.
 - The game saves after each hunt and after crafting.
+- A village to walk in between hunts: a hunt board for the plan, a workbench, and a longhouse for upgrades and gear. Walk out of the gate to hunt.
+- Villagers who die are counted, and squads refill from the village's people when you come home. A leader dies last, and a new one takes over when they fall.
+- Upgrade the village to grow every squad, add a fourth rule, carry more spears, or grow faster.
+- Walk back onto the trail home to give up a hunt and keep what you carry.
 
 ## Interface
 
