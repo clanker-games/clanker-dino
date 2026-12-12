@@ -36,3 +36,5 @@ v0.3, dated today, and commits nothing. -->
 - Ravine and canyon walls have rough, natural edges instead of straight lines, and you slide along them instead of catching on them.
 
 ## Fixes
+
+- Spears stuck in a dinosaur are wooden shafts rising from its back, not pale lines that looked like arms.

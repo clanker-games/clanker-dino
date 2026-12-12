@@ -665,3 +665,42 @@ def daze():
                     rows[y + dy][x + dx] = "C"
         frames.append(rows)
     return frames
+
+
+SPEAR_SIZE = 21
+SPEAR_ORIGIN = (10, 16)
+
+
+def stuck_spears():
+    """A spear stuck in a dinosaur's back, for each of the 16 headings and two
+    leans (to the dinosaur's right, then its left): the shaft rises from the
+    wound, leaning back toward the tail, a binding near its butt. Wood keys;
+    the engine draws the outline."""
+    frames = []
+    for h in range(HEADINGS):
+        a = h * 2 * math.pi / HEADINGS
+        fx, fy = math.cos(a), math.sin(a)
+        px, py = -fy, fx
+        for lean in (1.0, -1.0):
+            # Back along the body, out to one side, and up.
+            dx = -0.4 * fx + 0.5 * lean * px
+            dy = (-0.4 * fy + 0.5 * lean * py) * 0.6 - 1.0
+            n = math.hypot(dx, dy)
+            dx, dy = dx / n * 13.0, dy / n * 13.0
+            rows = [["." for _ in range(SPEAR_SIZE)] for _ in range(SPEAR_SIZE)]
+            ox, oy = SPEAR_ORIGIN
+            steps = 24
+            for i in range(steps + 1):
+                t = i / steps
+                x = int(round(ox + dx * t))
+                y = int(round(oy + dy * t))
+                if t < 0.15:
+                    k = "m"
+                elif 0.74 < t < 0.86:
+                    k = "E"
+                else:
+                    k = "o" if t > 0.86 else "n"
+                if 0 <= x < SPEAR_SIZE and 0 <= y < SPEAR_SIZE:
+                    rows[y][x] = k
+            frames.append(rows)
+    return frames

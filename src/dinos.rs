@@ -948,18 +948,15 @@ pub fn draw(dino: &Dino, row: &SpeciesTuning, tick: u32, d: &mut DrawList) {
             .tag("dino", id);
     }
     for i in 0..dino.spears.min(8) {
+        // Each spear rises from its wound on the back, leaning to the right
+        // and the left in turn.
+        let right = i % 2 == 0;
         let at = dino.pos - vec2(0.0, wid * 0.4)
-            + f * (len * (0.15 - 0.1 * i as f32))
-            + side * (wid * if i % 2 == 0 { 0.25 } else { -0.25 });
-        d.stroke(
-            &[
-                at,
-                at + (side * if i % 2 == 0 { 1.0 } else { -1.0 } - f * 0.6) * yd(1.6),
-            ],
-            1.5,
-            Color::hex(0xd8c8a0),
-        )
-        .tag("stuck_spear", id);
+            + f * (len * (0.12 - 0.12 * i as f32))
+            + side * (wid * if right { 0.15 } else { -0.15 });
+        d.sprite("stuck_spear", at)
+            .frame(heading_frame(dino.heading) * 2 + u32::from(!right))
+            .tag("stuck_spear", id);
     }
 }
 

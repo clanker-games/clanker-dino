@@ -48,6 +48,10 @@ fn every_species_has_its_sprite_and_shadow_at_every_heading() {
         }
     }
     assert_eq!(assets().sprite("daze").map(|s| s.frame_count()), Some(4));
+    assert_eq!(
+        assets().sprite("stuck_spear").map(|s| s.frame_count()),
+        Some((HEADINGS * 2) as usize)
+    );
 }
 
 #[test]
