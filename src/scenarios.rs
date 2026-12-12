@@ -113,6 +113,7 @@ fn hunt(world: &mut World) {
         d.spears = carry.raptor_spears;
     }
     d.wary = (t.wary * carry.raptor_scars as f32).min(t.wary_most);
+    add_groups(world);
     for n in 0..world.plan.squads.len() {
         add_squad(world, n);
     }
@@ -138,6 +139,33 @@ fn add_herd(world: &mut World) {
         world
             .dinos
             .push(Dino::new(id, Species::Duckbill, pos, heading, &row));
+    }
+}
+
+/// The region's other dinosaurs, each group round its own place (M6).
+fn add_groups(world: &mut World) {
+    let groups = world.tuning.groups(world.carry.region).to_vec();
+    for g in groups {
+        let middle = pt(g.at);
+        let r = yd(g.radius);
+        let row = world.tuning.species.of(g.species).clone();
+        // Spread round the middle, so no two start on top of each other.
+        let start = world.rng.range_f32(0.0, std::f32::consts::TAU);
+        let share = std::f32::consts::TAU / g.count.max(1) as f32;
+        for k in 0..g.count {
+            let angle = start + share * k as f32 + world.rng.range_f32(-0.3, 0.3) * share;
+            let dist = if g.count == 1 {
+                0.0
+            } else {
+                world.rng.range_f32(r * 0.4, r * 0.6)
+            };
+            let heading = world.rng.range_f32(-3.1, 3.1);
+            let pos = middle + Vec2::from_angle(angle) * dist;
+            let id = world.ids.next_id();
+            let mut dino = Dino::new(id, g.species, pos, heading, &row);
+            dino.area = Some((middle, r));
+            world.dinos.push(dino);
+        }
     }
 }
 

@@ -28,14 +28,31 @@ use crate::{Event, steps, yd};
 pub enum Species {
     Duckbill,
     Raptor,
+    /// A big horned grazer that stands and charges (M6).
+    Hornface,
+    /// A low armored grazer that swings its clubbed tail (M6).
+    Clubtail,
 }
 
 impl Species {
+    pub const ALL: [Species; 4] = [
+        Species::Duckbill,
+        Species::Raptor,
+        Species::Hornface,
+        Species::Clubtail,
+    ];
+
     pub fn name(self) -> &'static str {
         match self {
             Species::Duckbill => "duckbill",
             Species::Raptor => "raptor",
+            Species::Hornface => "hornface",
+            Species::Clubtail => "clubtail",
         }
+    }
+
+    pub fn from_name(name: &str) -> Option<Species> {
+        Species::ALL.into_iter().find(|s| s.name() == name)
     }
 }
 
@@ -75,6 +92,13 @@ pub struct SpeciesTuning {
     pub meat: u32,
     /// Yards it smells bait from; 0 for a dinosaur that does not take it.
     pub smell: f32,
+    /// A grazer that does not run: inside `react` it turns on what is there
+    /// with its own move, and goes back to grazing when nothing is (M6).
+    #[serde(default)]
+    pub defends: bool,
+    /// Harm a spear loses on it, unless it is stunned or recovering (M6).
+    #[serde(default)]
+    pub armor: u32,
 }
 
 impl SpeciesTuning {
@@ -89,6 +113,8 @@ impl SpeciesTuning {
 pub struct SpeciesTable {
     pub duckbill: SpeciesTuning,
     pub raptor: SpeciesTuning,
+    pub hornface: SpeciesTuning,
+    pub clubtail: SpeciesTuning,
 }
 
 impl SpeciesTable {
@@ -96,6 +122,8 @@ impl SpeciesTable {
         match species {
             Species::Duckbill => &self.duckbill,
             Species::Raptor => &self.raptor,
+            Species::Hornface => &self.hornface,
+            Species::Clubtail => &self.clubtail,
         }
     }
 }
@@ -160,6 +188,10 @@ pub struct Dino {
     pub last: Vec2,
     /// Meat on its carcass, set when it dies.
     pub meat: u32,
+    /// Where it grazes or patrols, and how far round, in pixels; the valley's
+    /// pasture when unset (M6).
+    #[serde(default)]
+    pub area: Option<(Vec2, f32)>,
 }
 
 impl Dino {
@@ -184,7 +216,16 @@ impl Dino {
             wait: 0,
             last: pos,
             meat: 0,
+            area: None,
         }
+    }
+
+    /// Turned on something: what a defender is while it is dangerous.
+    pub fn roused(&self) -> bool {
+        matches!(
+            self.state,
+            State::Alert | State::Chase | State::Telegraph | State::Lunge | State::Recover
+        )
     }
 
     pub fn alive(&self) -> bool {
@@ -362,7 +403,7 @@ pub fn step(
     let heard_player = player_noise(dino, row, ctx).filter(|(s, _)| *s >= ctx.noise.faint);
     let knows_player = near_player.is_some() || heard_player.is_some();
     let other = other_noise(dino, row, ctx);
-    if row.predator {
+    if row.predator || row.defends {
         predator(dino, row, ctx, knows_player, heard_player, other, events)
     } else {
         herbivore(dino, row, ctx, near_player, heard_player, other, events);
@@ -466,8 +507,9 @@ fn graze(dino: &mut Dino, row: &SpeciesTuning, ctx: &Ctx) {
     }
     let to = dino.goal - dino.pos;
     if to.length() < yd(1.0) {
-        let middle = ctx.valley.pasture();
-        let r = yd(ctx.valley.pasture_radius);
+        let (middle, r) = dino
+            .area
+            .unwrap_or((ctx.valley.pasture(), yd(ctx.valley.pasture_radius)));
         let angle = ctx.rng_roll * std::f32::consts::TAU;
         dino.goal = if row.predator {
             // On the patrol, a step round the ring from where it is.
@@ -539,7 +581,7 @@ fn predator(
             if !dino.landed
                 && let Some(target) = dino.target
                 && let Some(at) = target_pos(target, ctx)
-                && at.distance(dino.pos) <= row.radius() + yd(1.0)
+                && at.distance(dino.pos) <= reach(dino, row)
             {
                 dino.landed = true;
                 strike = Some(Strike {
@@ -567,11 +609,16 @@ fn predator(
         _ => {}
     }
 
-    let picked = pick_target(dino, row, ctx, knows_player);
+    // A defender turns only on what comes inside its `react`, and does not
+    // go after a noise.
+    let defender = !row.predator;
+    let picked = pick_target(dino, row, ctx, knows_player)
+        .filter(|(_, p)| !defender || p.distance(dino.pos) <= dino.ring(row.react));
     let close = picked.filter(|(_, p)| p.distance(dino.pos) <= dino.ring(row.react));
-    let clear = heard_player
-        .filter(|(s, _)| *s >= ctx.noise.clear)
-        .is_some();
+    let clear = !defender
+        && heard_player
+            .filter(|(s, _)| *s >= ctx.noise.clear)
+            .is_some();
     match dino.state {
         State::Chase => {
             match picked {
@@ -581,7 +628,7 @@ fn predator(
                     dino.timer = 0;
                 }
                 None => {
-                    if let Some((_, p)) = heard_player {
+                    if let Some((_, p)) = heard_player.filter(|_| !defender) {
                         dino.focus = p;
                         dino.target = Some(Target::Player);
                     }
@@ -618,7 +665,7 @@ fn predator(
             if close.is_some() || clear {
                 dino.begin(State::Chase, 0, events);
             } else if dino.timer == 0 {
-                if picked.is_some() || heard_player.is_some() {
+                if picked.is_some() || (!defender && heard_player.is_some()) {
                     dino.begin(State::Chase, 0, events);
                 } else {
                     dino.begin(State::Graze, 0, events);
@@ -642,6 +689,7 @@ fn predator(
             }
             // A shout draws it: it goes to see, and hunts what it finds there.
             if let Some((s, p, NoiseKind::Shout)) = other
+                && !defender
                 && s >= ctx.noise.clear
             {
                 dino.focus = p;
@@ -676,6 +724,29 @@ fn predator(
         }
     }
     None
+}
+
+/// How near its target its move lands: its body for a lunge, its `attack`
+/// ring for a move that does not travel (a clubtail's swing).
+pub fn reach(dino: &Dino, row: &SpeciesTuning) -> f32 {
+    if row.lunge_speed <= 0.0 {
+        dino.ring(row.attack)
+    } else {
+        row.radius() + yd(1.0)
+    }
+}
+
+/// What a spear does to it: more when it is open after its move, and less
+/// through its armor unless it is open or stunned.
+pub fn spear_harm(dino: &Dino, row: &SpeciesTuning, harm: u32, bonus: u32) -> u32 {
+    let open = dino.state == State::Recover;
+    let bare = open || dino.state == State::Stunned;
+    let harm = harm + if open { bonus } else { 0 };
+    if bare {
+        harm
+    } else {
+        harm.saturating_sub(row.armor)
+    }
 }
 
 /// Harm from the player or a trap. A dinosaur hurt below its row's
@@ -713,7 +784,7 @@ pub fn hurt(
     if dino.state == State::Stunned {
         return false;
     }
-    if !row.predator || weak {
+    if (!row.predator && !row.defends) || weak {
         dino.focus = from;
         dino.begin(State::Flee, steps(row.flee_time), events);
     } else if matches!(dino.state, State::Graze | State::Alert) {
@@ -761,6 +832,8 @@ fn colors(species: Species) -> (Color, Color) {
     match species {
         Species::Duckbill => (Color::hex(0x8a7a52), Color::hex(0xb8a878)),
         Species::Raptor => (Color::hex(0x7a4a32), Color::hex(0xc28a5a)),
+        Species::Hornface => (Color::hex(0x6a6a4a), Color::hex(0x9a9a72)),
+        Species::Clubtail => (Color::hex(0x5a5a62), Color::hex(0x8a8a90)),
     }
 }
 
@@ -787,7 +860,13 @@ pub fn draw(dino: &Dino, row: &SpeciesTuning, d: &mut DrawList) {
         Color::hex(0x101810).with_alpha(80),
     )
     .tag("dino", id);
-    if crouch {
+    if crouch && row.lunge_speed <= 0.0 {
+        // The telegraph of a move that does not travel: the ring it hits.
+        let points = crate::noise::circle_points(dino.pos, reach(dino, row));
+        d.stroke(&points, 3.0, Color::hex(0xe04a32).with_alpha(110))
+            .closed()
+            .tag("telegraph", id);
+    } else if crouch {
         // The telegraph: the lunge's line on the ground, and the crouch.
         let reach = dino.lunge * yd(row.lunge_speed * row.lunge_time);
         d.stroke(
@@ -832,10 +911,32 @@ pub fn draw(dino: &Dino, row: &SpeciesTuning, d: &mut DrawList) {
     let head = dino.pos + f * len * 0.45;
     d.ellipse(head, wid * 0.55, wid * 0.55, tone)
         .tag("dino", id);
+    if dino.species == Species::Hornface {
+        // The frill behind the head and the horns over it.
+        d.polygon(
+            &oval(head - f * wid * 0.35, wid * 0.5, wid * 1.3, dino.heading),
+            light,
+        )
+        .tag("dino", id);
+        for s in [-1.0, 1.0] {
+            let root = head + f * wid * 0.2 + side * (s * wid * 0.25);
+            d.stroke(&[root, root + f * wid * 0.8], 2.0, Color::hex(0xe8e0c8))
+                .tag("dino", id);
+        }
+    }
+    if dino.species == Species::Clubtail {
+        // Plates down the back and the club at the tail's end.
+        for k in 0..4 {
+            let at = dino.pos + f * (len * (0.2 - 0.15 * k as f32));
+            d.ellipse(at, wid * 0.22, wid * 0.22, light).tag("dino", id);
+        }
+        d.ellipse(tail[1], wid * 0.45, wid * 0.45, light)
+            .tag("dino", id);
+    }
     if dino.species == Species::Duckbill {
         d.ellipse(head + f * wid * 0.45, wid * 0.3, wid * 0.3, light)
             .tag("dino", id);
-    } else if dino.alive() {
+    } else if dino.alive() && dino.species == Species::Raptor {
         d.ellipse(
             head + f * wid * 0.15 + side * wid * 0.18,
             1.0,

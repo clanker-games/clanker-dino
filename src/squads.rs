@@ -4,8 +4,9 @@
 //! whose condition holds and whose action it can do. An action, once begun,
 //! goes on until it is done or another rule fires with a different action.
 //!
-//! The conditions: the horn sounded within `horn_hold`; a predator within N
-//! yards of a member; one within N yards and closing; a predator under N
+//! The conditions: the horn sounded within `horn_hold`; a danger (a predator,
+//! or a defender turned on something) within N yards of a member; one within
+//! N yards and closing; a dinosaur of a species near (M6); a big one under N
 //! percent of its health; the squad has lost a member. The actions: hold the
 //! spot, spring a trap it has the crew for, fight with its own spears, shout
 //! to draw a predator, and flee home. One hit kills a member. When the player
@@ -14,11 +15,16 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::dinos::Species;
 use crate::noise::NoiseKind;
 use crate::player::Flying;
 use crate::traps;
 use crate::valley;
 use crate::{Event, World, pt, steps, yd};
+
+fn kind_near() -> f32 {
+    20.0
+}
 
 /// What a rule waits for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,12 +41,18 @@ pub enum When {
     Wounded(u32),
     /// The squad has lost a member.
     Lost,
+    /// A living dinosaur of this species is within `kind_near` yards of a
+    /// member (M6).
+    Kind(Species),
 }
 
 impl TryFrom<String> for When {
     type Error = String;
 
     fn try_from(text: String) -> Result<When, String> {
+        if let Some(species) = Species::from_name(&text) {
+            return Ok(When::Kind(species));
+        }
         match text.as_str() {
             "never" => Ok(When::Never),
             "horn" => Ok(When::Horn),
@@ -56,7 +68,7 @@ impl TryFrom<String> for When {
                     .or_else(|| number("wounded_").map(When::Wounded))
                     .ok_or_else(|| {
                         format!(
-                            "a rule's `when` is never, horn, near_N, approach_N, wounded_N or lost, not {text:?}"
+                            "a rule's `when` is never, horn, near_N, approach_N, wounded_N, lost or a species, not {text:?}"
                         )
                     })
             }
@@ -73,6 +85,7 @@ impl From<When> for String {
             When::Approach(n) => format!("approach_{n}"),
             When::Wounded(n) => format!("wounded_{n}"),
             When::Lost => "lost".to_string(),
+            When::Kind(species) => species.name().to_string(),
         }
     }
 }
@@ -83,10 +96,11 @@ impl When {
         match self {
             When::Never => "never".to_string(),
             When::Horn => "horn sounds".to_string(),
-            When::Near(n) => format!("predator within {n} yd"),
-            When::Approach(n) => format!("predator closing, {n} yd"),
-            When::Wounded(n) => format!("predator under {n}%"),
+            When::Near(n) => format!("danger within {n} yd"),
+            When::Approach(n) => format!("danger closing, {n} yd"),
+            When::Wounded(n) => format!("big one under {n}%"),
             When::Lost => "we lose one".to_string(),
+            When::Kind(species) => format!("a {} near", species.name()),
         }
     }
 }
@@ -188,6 +202,9 @@ pub struct SquadsTuning {
     pub flee: f32,
     pub slots: usize,
     pub trap_range: f32,
+    /// Yards "a <species> near" reaches from a member (M6).
+    #[serde(default = "kind_near")]
+    pub kind_near: f32,
     pub spears: u32,
     pub fight_range: f32,
     pub throw_gap: f32,
@@ -328,21 +345,28 @@ fn holds(world: &World, squad: &Squad, when: When) -> bool {
                 .on_field()
                 .any(|m| predators.iter().any(|p| p.distance(m.pos) <= yd(n as f32)))
         }
-        When::Approach(n) => world
-            .dinos
-            .iter()
-            .filter(|d| d.alive() && world.row(d.species).predator)
-            .any(|d| {
-                squad.on_field().any(|m| {
-                    let now = d.pos.distance(m.pos);
-                    now <= yd(n as f32) && now < d.last.distance(m.pos) - 0.01
-                })
-            }),
+        When::Approach(n) => world.dinos.iter().filter(|d| world.threat(d)).any(|d| {
+            squad.on_field().any(|m| {
+                let now = d.pos.distance(m.pos);
+                now <= yd(n as f32) && now < d.last.distance(m.pos) - 0.01
+            })
+        }),
         When::Wounded(n) => world
             .dinos
             .iter()
-            .filter(|d| d.alive() && world.row(d.species).predator)
+            .filter(|d| {
+                let row = world.row(d.species);
+                d.alive() && (row.predator || row.defends)
+            })
             .any(|d| d.health * 100 < n * d.max_health),
+        When::Kind(species) => {
+            let near = yd(world.tuning.squads.kind_near);
+            world
+                .dinos
+                .iter()
+                .filter(|d| d.alive() && d.species == species)
+                .any(|d| squad.on_field().any(|m| d.pos.distance(m.pos) <= near))
+        }
         When::Lost => squad.members.iter().any(|m| !m.alive),
     }
 }

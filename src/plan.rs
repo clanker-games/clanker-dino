@@ -141,6 +141,7 @@ pub fn whens(tuning: &SquadsTuning) -> Vec<When> {
     list.extend(tuning.near.iter().map(|n| When::Approach(n.round() as u32)));
     list.extend(tuning.wounded.iter().map(|n| When::Wounded(*n)));
     list.push(When::Lost);
+    list.extend(crate::dinos::Species::ALL.into_iter().map(When::Kind));
     list
 }
 
@@ -370,7 +371,9 @@ fn traps_in_reach(world: &World, spot: usize, members: u32) -> Vec<String> {
         .tuning
         .traps
         .iter()
-        .filter(|t| t.crew <= members && pt(t.at).distance(at) <= range)
+        .filter(|t| {
+            t.kind != crate::traps::Kind::Pit && t.crew <= members && pt(t.at).distance(at) <= range
+        })
         .map(|t| t.name.clone())
         .collect()
 }

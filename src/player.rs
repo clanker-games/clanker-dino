@@ -10,7 +10,7 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::dinos::{self, State};
+use crate::dinos;
 use crate::noise::NoiseKind;
 use crate::valley;
 use crate::{Event, World, steps, yd};
@@ -266,9 +266,13 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<
             hit: hit.map(|i| world.dinos[i].id),
         });
         if let Some(i) = hit {
-            let open = world.dinos[i].state == State::Recover;
-            let harm = t.thrust_harm + if open { t.open_bonus } else { 0 };
             let row = world.tuning.species.of(world.dinos[i].species).clone();
+            let harm = dinos::spear_harm(&world.dinos[i], &row, t.thrust_harm, t.open_bonus);
+            if harm == 0 {
+                events.push(Event::SpearGlanced {
+                    dino: world.dinos[i].id,
+                });
+            }
             dinos::hurt(
                 &mut world.dinos[i],
                 &row,
@@ -315,6 +319,19 @@ pub fn step_spears(world: &mut World, events: &mut Vec<Event>) {
                 d.alive() && d.pos.distance(s.pos) <= world.tuning.species.of(d.species).radius()
             });
             if let Some(i) = hit {
+                let row = world.tuning.species.of(world.dinos[i].species).clone();
+                let harm = dinos::spear_harm(&world.dinos[i], &row, t.throw_harm, t.open_bonus);
+                if harm == 0 {
+                    // Off its armor: the spear drops beside it, whole.
+                    world
+                        .spears
+                        .ground
+                        .push(s.pos - s.vel.normalized() * yd(1.0));
+                    events.push(Event::SpearGlanced {
+                        dino: world.dinos[i].id,
+                    });
+                    return false;
+                }
                 // Some spears break on what they hit, and are gone.
                 if world.rng.f32() < t.spear_break {
                     world.spears_broken += 1;
@@ -322,9 +339,6 @@ pub fn step_spears(world: &mut World, events: &mut Vec<Event>) {
                 } else {
                     world.dinos[i].spears += 1;
                 }
-                let open = world.dinos[i].state == State::Recover;
-                let harm = t.throw_harm + if open { t.open_bonus } else { 0 };
-                let row = world.tuning.species.of(world.dinos[i].species).clone();
                 let from = s.pos - s.vel.normalized() * yd(10.0);
                 events.push(Event::SpearStuck {
                     dino: world.dinos[i].id,

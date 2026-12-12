@@ -184,4 +184,50 @@ fn shots() {
         common::hold(&mut world, Input::NONE, 30);
         shot(&world, name);
     }
+    // M6: the hornfaces on the flats, one charging; the clubtail on the
+    // ridge, swinging; a hornface in the pit.
+    let field = |r: usize| {
+        let mut carry = dino::Carry::new(&tuning);
+        carry.region = r;
+        carry.region_mut(r).found = true;
+        World::begin(1, tuning.clone(), carry, None, "hunt")
+    };
+    let mut world = field(1);
+    world.player.pos = dino::pt([160.0, 60.0]);
+    common::hold(&mut world, Input::NONE, 30);
+    shot(&world, "hornfaces");
+    let horn = world
+        .dinos
+        .iter()
+        .position(|d| d.species == dino::dinos::Species::Hornface)
+        .unwrap();
+    world.player.pos = world.dinos[horn].pos + vec2(dino::yd(6.0), dino::yd(2.0));
+    for _ in 0..60 * 3 {
+        common::step(&mut world, Input::NONE);
+        if world.dinos[horn].state == dino::dinos::State::Telegraph {
+            break;
+        }
+    }
+    shot(&world, "charge");
+    let mut world = field(2);
+    let club = world
+        .dinos
+        .iter()
+        .position(|d| d.species == dino::dinos::Species::Clubtail)
+        .unwrap();
+    world.player.pos = world.dinos[club].pos + vec2(dino::yd(3.0), 0.0);
+    for _ in 0..60 * 3 {
+        common::step(&mut world, Input::NONE);
+        if world.dinos[club].state == dino::dinos::State::Lunge {
+            break;
+        }
+    }
+    shot(&world, "clubtail");
+    let mut world = field(1);
+    let (_, pit) = common::trap(&world, "pit");
+    let middle = dino::rect_of(pit.zone).center();
+    world.dinos[horn].pos = middle;
+    world.player.pos = middle + vec2(dino::yd(14.0), dino::yd(6.0));
+    common::hold(&mut world, Input::NONE, 20);
+    shot(&world, "pit");
 }

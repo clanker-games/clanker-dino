@@ -119,6 +119,16 @@ fn every_region_has_ground_a_hunt_can_use() {
         }
         for trap in &t.traps {
             open(trap.at, &trap.name);
+            if trap.crew == 0 {
+                // A pit needs no one to spring it; it only needs ground.
+                let zone = rect_of(trap.zone);
+                assert!(
+                    v.floors().any(|f| f.contains_rect(zone)),
+                    "{name}: the {} is not on open ground",
+                    trap.name
+                );
+                continue;
+            }
             let reach = t
                 .squads
                 .spots
@@ -139,7 +149,7 @@ fn entering_a_region_and_coming_back_restores_the_first() {
     t.enter(1);
     assert_ne!(t.valley, base.valley);
     assert_ne!(t.traps, base.traps);
-    assert_eq!(t.hunt.herd, 7);
+    assert_eq!(t.hunt.herd, 5);
     t.enter(0);
     assert_eq!(t.valley, base.valley);
     assert_eq!(t.traps, base.traps);

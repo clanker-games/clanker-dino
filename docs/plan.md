@@ -4,7 +4,7 @@ The milestones are in `design.md`. This is where the work stands.
 
 ## Status, 2026-12-12
 
-**M1, the ravine hunt, M2, plans, M3, hunts that cost, M4, the village, and M5, the world, are built and their checks pass headless. Nobody has played any of them yet:** the owner plays them on Monday 2026-12-14 at the earliest. M6 is next.
+**M1, the ravine hunt, M2, plans, M3, hunts that cost, M4, the village, M5, the world, and M6, more dinosaurs, are built and their checks pass headless. Nobody has played any of them yet:** the owner plays them on Monday 2026-12-14 at the earliest. M7 is next.
 
 The project was made from the engine's template by hand: the engine's `cargo new-game` could not build on the agent's machine, which has no ALSA, so `template/` was filled as `crates/ship/src/new_game.rs` fills it.
 
@@ -66,6 +66,16 @@ What M5 adds:
 
 The M5 checks, in `tests/regions.rs`: every region's start, home, den, pasture, spots, trail on and traps are inside the valley and out of the rock, every trap can be sprung from a spot and falls on a corridor; entering a region and coming back restores the first; each region hunts on its own ground with its herd and a hardier raptor, and 20 seconds of it keep the per-step check; the trail on opens only when the raptor dies, and a second win is no second objective; walking it reaches the next region, which the board then offers, and the gate sets out for it; the last region has no trail on; a fresh village sets out only for the first; each region's raptor keeps its own wounds; a save keeps the region and loads its ground.
 
+What M6 adds:
+
+- Two new species, each a row of `[species]` and one move. The **hornface** (12 health, 7 yards long) grazes in a group of three on the Fern flats; anything that comes inside its 10-yard ring, the player, a villager or a raptor, gets its charge: it paws the ground for 0.9 s, then runs 16 yards in a straight line and hits for 2. The **clubtail** (10 health, 6 yards) is alone on Ash ridge; inside its 7 yards it sets its feet for 0.7 s and swings its tail all round where it stands, hitting everything within 5 yards for 2. Neither runs from a spear; each turns on whoever threw it, and runs only when badly hurt. When nothing is inside its ring for a few seconds it grazes again.
+- `dinos.rs`: `defends` in a row makes a grazer stand its ground with the predator's state machine, turning only on what is inside its `react` and never after a noise. A move with no `lunge_speed` does not travel and hits its whole `attack` ring. `armor` takes that much harm off each spear, unless it is stunned or recovering from its move: the clubtail's 1 turns a thrown spear (1 harm), which falls to the ground, until a trap, a net or its own swing opens it.
+- Each region has a quarry (`quarry`) and groups that graze their own ground (`[[regions]] groups`). The flats are won by killing a hornface and the ridge by killing the clubtail; the raptor there is still about, but killing it does not end the hunt. The banner names the quarry.
+- `traps.rs`: the pit, a trap no squad springs. The first dinosaur at least `big` yards long (5.5) to walk onto it falls in: 3 harm and a 12 s stun, and it is spent. Duckbills, raptors and people walk over it. One in the flats' chute and one in the ridge's slot.
+- `squads.rs`: a new condition, a kind of dinosaur within 20 yards (`hornface`, `clubtail`, `raptor` or `duckbill`), and "danger" in place of "a predator": a roused hornface or clubtail counts for near, closing, wounded and fight, and a grazing one does not.
+
+The M6 checks, in `tests/species.rs`: both rows parse and name themselves; a hornface lets the player pass outside its ring, and charges one inside it after its telegraph, then grazes again when they leave; a speared hornface turns, a duckbill runs, and a badly hurt hornface runs; the clubtail's swing comes after its telegraph and does not move it; its armor takes the spear's harm unless it is open or stunned, and a thrown spear glances off and lands with the count kept; the pit holds under the player and a duckbill and takes a hornface; a roused hornface is danger and a grazing one is not; a rule names a kind and fires when that kind comes near; the flats go on after their raptor dies and are won with a hornface. Pictures: `hornfaces`, `charge`, `clubtail`, `pit`.
+
 Not checked: how any of it feels. Nothing has been played, and `cargo sim`, `cargo play` and `cargo lint` were not run (no ALSA on the agent's machine).
 
 ## Defaults chosen
@@ -95,6 +105,9 @@ Picked by the agent on 2026-12-12 for the open questions of `design.md`, pending
 - **Coming home after a win or a loss** is Enter, not a walk back; only giving up is walked.
 - **Leaders:** the leader is the first member; veterancy is counted and shown but changes nothing yet.
 - **M5's world:** three regions in a row, each reached on foot from the one before once its raptor is dead, and then open to fast travel from the hunt board. Every region's objective is the same, kill its raptor, until M6 brings more species; the design's "species that roam their own areas" is each region's own herd and raptor for now. The new regions' layouts, herds (7 and 4) and raptor health (1.5 and 2 times) are a first guess.
+- **M6's species:** the design names no species beyond the duckbill and the raptor, so the two new ones are mine: a hornface that charges in a line and a clubtail that swings in place, as the two moves most unlike the raptor's lunge. Their numbers are a first guess. Each region's objective is now its quarry (the ravine's raptor, a hornface, the clubtail), with no choice of which; changing `quarry` and `objective` in `[[regions]]` changes it.
+- **The bigger trap** is a pit that only a big dinosaur falls into and that needs no crew, so a plan for it is to lead something onto it. Its size limit (`big`, 5.5 yards) leaves the raptor and the duckbills out; its harm and stun are a first guess.
+- **Danger:** a hornface or clubtail counts as danger for the squads' rules only while it is roused, so a squad does not fight or flee a grazing one.
 - **Walking on to the next region** carries the hunt on with what came home and no refill from the village; the squads go too. It counts as neither a win nor a loss.
 - **The trail on** opens at the far corner (north-east in the flats, south-east in the ravine) and is drawn only when open.
 - **Wounds between hunts:** in M1 a "day" is one hunt. A raptor that lives heals a third of its health and keeps the spears in it, and its rings widen by a quarter for each hunt it was hurt in, up to double.
@@ -107,6 +120,8 @@ Picked by the agent on 2026-12-12 for the open questions of `design.md`, pending
 - M2: the deadfall's zone is the gap and four yards north of it; Teska's squad stands five yards above that. A player who stops in the gap's mouth is under the log.
 
 - M5: the new regions were laid out on paper and checked only by the tests and the pictures; the squads' default spots and rules were made for the ravine, so in the flats and on the ridge they may need a new plan.
+
+- M6: a hornface's charge on a player who stands still is three hits in about six seconds, enough to put them down from full health. Its 10-yard ring and a 0.9 s telegraph are meant to be dodged; worth feeling in play. The hornfaces graze in a group, so one roused by the player often rouses another that is close.
 
 - M3: with a squad on the Lip, bait at the boulders draws the raptor to the squad, and it ends pressed against the wall under the boulders, which is where the trap wants it. With no one about it stands and eats. Worth seeing in play.
 

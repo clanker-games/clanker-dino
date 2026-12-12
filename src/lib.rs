@@ -303,6 +303,10 @@ pub enum Event {
         hit: Option<u32>,
     },
     Throw,
+    /// A spear came off a dinosaur's armor and did nothing.
+    SpearGlanced {
+        dino: u32,
+    },
     SpearStuck {
         dino: u32,
     },
@@ -488,13 +492,40 @@ impl World {
         self.tuning.species.of(species)
     }
 
-    /// The living predators' places.
+    /// A living dinosaur the squads count as a danger: a predator, or a
+    /// defender while it is turned on something.
+    pub fn threat(&self, d: &Dino) -> bool {
+        let row = self.row(d.species);
+        d.alive() && (row.predator || (row.defends && d.roused()))
+    }
+
+    /// The dangers' places: every living predator, and every defender while
+    /// it is turned on something.
     pub fn predators(&self) -> Vec<Vec2> {
         self.dinos
             .iter()
-            .filter(|d| d.alive() && self.row(d.species).predator)
+            .filter(|d| self.threat(d))
             .map(|d| d.pos)
             .collect()
+    }
+
+    /// The species the hunt here is after: the region's quarry (M6).
+    pub fn quarry(&self) -> Species {
+        self.tuning
+            .regions
+            .get(self.carry.region)
+            .map_or(Species::Raptor, |r| r.quarry)
+    }
+
+    /// One of the quarry lies dead, so the hunt is won. In a scenario with
+    /// none of the quarry, the raptor stands in for it.
+    pub fn quarry_down(&self) -> bool {
+        let quarry = self.quarry();
+        let mut of = self.dinos.iter().filter(|d| d.species == quarry).peekable();
+        if of.peek().is_none() {
+            return self.raptor().is_some_and(|r| !r.alive());
+        }
+        of.any(|d| !d.alive())
     }
 
     /// The raptor of M1: the first predator, if there is one.
@@ -618,7 +649,7 @@ impl World {
                     self.set_phase(Phase::Rout);
                     squads::rout(self);
                     events.push(Event::PlayerDown);
-                } else if self.raptor().is_some_and(|r| !r.alive()) {
+                } else if self.quarry_down() {
                     self.set_phase(Phase::Won);
                 }
             }

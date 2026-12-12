@@ -367,6 +367,67 @@ prefer_player = 0.4
 meat = 0
 smell = 45.0
 
+# M6: two grazers that do not run. `defends`: inside `react` it turns on what
+# is there with its own move, and grazes again when nothing is. `armor`: harm
+# a spear loses on it unless it is stunned or recovering. A move with no
+# `lunge_speed` does not travel: it hits everything in its `attack` ring.
+[species.hornface]
+predator = false
+defends = true
+health = 12
+length = 7.0
+width = 3.2
+aware = 18.0
+react = 10.0
+attack = 9.0
+hearing = 0.9
+move = 1.2
+chase = 9.0
+flee = 10.0
+flee_time = 4.0
+turn = 2.2
+alert_time = 1.5
+# It paws the ground, then charges along a line: long, hard to turn.
+telegraph = 0.9
+lunge_speed = 20.0
+lunge_time = 0.8
+recover = 1.8
+harm = 2
+give_up = 2.5
+flee_below = 0.2
+prefer_player = 0.8
+meat = 5
+smell = 0.0
+
+[species.clubtail]
+predator = false
+defends = true
+armor = 1
+health = 10
+length = 6.0
+width = 3.6
+aware = 14.0
+react = 7.0
+attack = 5.0
+hearing = 0.8
+move = 0.8
+chase = 3.5
+flee = 6.0
+flee_time = 3.0
+turn = 1.8
+alert_time = 1.2
+# It sets its feet, then swings its tail all round: no lunge.
+telegraph = 0.7
+lunge_speed = 0.0
+lunge_time = 0.3
+recover = 1.6
+harm = 2
+give_up = 3.0
+flee_below = 0.15
+prefer_player = 0.8
+meat = 4
+smell = 0.0
+
 # The world (M5): its regions in order. The first is the valley above, its
 # traps, its spots, its patches and its herd; a later region gives its own
 # ground, and what it leaves out it takes from the first. Each region's
@@ -381,9 +442,12 @@ objective = "kill its raptor"
 
 [[regions]]
 name = "Fern flats"
-objective = "kill its raptor"
+# M6: the flats are the hornfaces' ground, and one of them is the quarry.
+objective = "kill a hornface"
+quarry = "hornface"
 hardy = 1.5
-herd = 7
+herd = 5
+groups = [{ species = "hornface", count = 3, at = [186.0, 46.0], radius = 24.0 }]
 spots = [
     { name = "West wall", at = [94.0, 46.0] },
     { name = "East wall", at = [136.0, 46.0] },
@@ -446,11 +510,31 @@ stun = 7.0
 noise = 30.0
 count = 1
 
+# M6: a covered pit in the chute's south end. No crew; the first dinosaur
+# at least `big` yards long to walk onto it falls in.
+[[regions.traps]]
+name = "pit"
+kind = "pit"
+at = [115.0, 70.0]
+reach = 0.0
+crew = 0
+heave = 0.0
+fall = 0.0
+zone = [109.0, 66.0, 12.0, 8.0]
+harm = 3
+harm_player = 0
+stun = 12.0
+noise = 30.0
+count = 1
+big = 5.5
+
 [[regions]]
 name = "Ash ridge"
-objective = "kill its raptor"
+objective = "kill the clubtail"
+quarry = "clubtail"
 hardy = 2.0
 herd = 4
+groups = [{ species = "clubtail", count = 1, at = [56.0, 100.0], radius = 16.0 }]
 spots = [
     { name = "Canyon rim", at = [100.0, 32.0] },
     { name = "Slot top", at = [212.0, 62.0] },
@@ -510,3 +594,21 @@ harm_player = 1
 stun = 7.0
 noise = 30.0
 count = 1
+
+# M6: a covered pit in the slot's south end. No crew; the first dinosaur
+# at least `big` yards long to walk onto it falls in.
+[[regions.traps]]
+name = "pit"
+kind = "pit"
+at = [212.0, 108.0]
+reach = 0.0
+crew = 0
+heave = 0.0
+fall = 0.0
+zone = [208.0, 104.0, 8.0, 8.0]
+harm = 3
+harm_player = 0
+stun = 12.0
+noise = 30.0
+count = 1
+big = 5.5

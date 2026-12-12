@@ -14,6 +14,7 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::dinos::Species;
 use crate::squads::Spot;
 use crate::stock::Patch;
 use crate::traps::TrapTuning;
@@ -43,6 +44,34 @@ pub struct RegionTuning {
     pub patches: Option<Vec<Patch>>,
     #[serde(default)]
     pub herd: Option<u32>,
+    /// The species whose death wins a hunt here and does the objective (M6).
+    #[serde(default = "raptor")]
+    pub quarry: Species,
+    /// Other dinosaurs that roam their own part of the region (M6).
+    #[serde(default)]
+    pub groups: Vec<Group>,
+}
+
+fn raptor() -> Species {
+    Species::Raptor
+}
+
+/// Dinosaurs of one species that graze or patrol round their own place.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Group {
+    pub species: Species,
+    pub count: u32,
+    /// The middle of where they roam, and how far round, in yards.
+    pub at: [f32; 2],
+    pub radius: f32,
+}
+
+impl Tuning {
+    /// The groups of region `r`.
+    pub fn groups(&self, r: usize) -> &[Group] {
+        self.regions.get(r).map_or(&[], |x| x.groups.as_slice())
+    }
 }
 
 /// What the village knows of a region, and what its raptor keeps.

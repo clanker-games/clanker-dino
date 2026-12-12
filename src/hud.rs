@@ -96,9 +96,12 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.text(vec2(8.0, 346.0), line, dim).tag("region", r as u32);
     }
     let banner = match world.phase {
-        Phase::Won => Some("THE RAPTOR IS DOWN".to_string()),
+        Phase::Won => Some(format!(
+            "THE {} IS DOWN",
+            world.quarry().name().to_uppercase()
+        )),
         Phase::Rout => Some("YOU ARE DOWN. THE SQUADS RUN.".to_string()),
-        Phase::Over => Some(if world.raptor().is_some_and(|r| !r.alive()) {
+        Phase::Over => Some(if world.quarry_down() {
             "HUNT WON. Enter to go home.".to_string()
         } else {
             "HUNT LOST. Enter to go home.".to_string()

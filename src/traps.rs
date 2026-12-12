@@ -23,6 +23,10 @@ use crate::{Event, World, pt, rect_of, steps, yd};
 pub enum Kind {
     Boulders,
     Log,
+    /// A covered pit (M6): no crew springs it. The first dinosaur at least
+    /// `big` yards long to walk onto it falls in, hurt and held; anything
+    /// lighter walks over it.
+    Pit,
 }
 
 /// A trap's row in `tuning.toml`.
@@ -46,6 +50,9 @@ pub struct TrapTuning {
     pub noise: f32,
     /// Boulders in the pile; a log is one.
     pub count: u32,
+    /// A pit's least length, in yards, of what falls in.
+    #[serde(default)]
+    pub big: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,7 +114,8 @@ pub fn for_squad(world: &World, spot: Vec2, range: f32, crew: u32) -> Option<usi
         .iter()
         .enumerate()
         .filter(|(i, t)| {
-            world.traps.get(*i).is_some_and(Trap::ready)
+            t.kind != Kind::Pit
+                && world.traps.get(*i).is_some_and(Trap::ready)
                 && t.crew <= crew
                 && pt(t.at).distance(spot) <= range
         })
@@ -141,11 +149,17 @@ pub fn step(world: &mut World, events: &mut Vec<Event>) {
 
 fn step_trap(world: &mut World, i: usize, events: &mut Vec<Event>) {
     let t = world.tuning.traps[i].clone();
+    if t.kind == Kind::Pit {
+        if world.traps[i].ready() {
+            pit(world, i, &t, events);
+        }
+        return;
+    }
     match world.traps[i].stage {
         Stage::Heaving { left: 0, .. } => {
             let zone = rect_of(t.zone);
             world.traps[i].lands = match t.kind {
-                Kind::Log => vec![zone.center()],
+                Kind::Log | Kind::Pit => vec![zone.center()],
                 Kind::Boulders => (0..t.count)
                     .map(|_| {
                         vec2(
@@ -183,6 +197,34 @@ pub fn under(zone: Rect, pos: Vec2, radius: f32) -> bool {
         pos.y.clamp(zone.y, zone.bottom()),
     );
     near.distance(pos) <= radius
+}
+
+/// A ready pit: the first big dinosaur over it falls in.
+fn pit(world: &mut World, trap: usize, t: &TrapTuning, events: &mut Vec<Event>) {
+    let zone = rect_of(t.zone);
+    let fell = world.dinos.iter().position(|d| {
+        let row = world.tuning.species.of(d.species);
+        d.alive() && row.length >= t.big && zone.contains(d.pos)
+    });
+    let Some(i) = fell else { return };
+    let row = world.tuning.species.of(world.dinos[i].species).clone();
+    let from = world.dinos[i].pos;
+    world.traps[trap].stage = Stage::Spent;
+    world.traps[trap].lands = vec![from];
+    dinos::crush(
+        &mut world.dinos[i],
+        &row,
+        (t.harm, t.stun, from),
+        &mut world.noises,
+        events,
+    );
+    world.noises.world(from, t.noise, NoiseKind::Trap);
+    events.push(Event::TrapLanded {
+        trap,
+        dinos: 1,
+        player: false,
+        members: 0,
+    });
 }
 
 fn land(world: &mut World, trap: usize, t: &TrapTuning, events: &mut Vec<Event>) {
@@ -265,6 +307,24 @@ pub fn draw(world: &World, d: &mut DrawList) {
             _ => 0.0,
         };
         match (t.kind, trap.stage) {
+            (Kind::Pit, Stage::Ready) => {
+                // Branches laid over the hole.
+                d.rect(zone, Color::hex(0x5a4a30).with_alpha(150))
+                    .tag("pit", i as u32);
+                let mut x = zone.x + 3.0;
+                while x < zone.right() {
+                    d.line(
+                        vec2(x, zone.y),
+                        vec2(x - 3.0, zone.bottom()),
+                        Color::hex(0x7a6a42),
+                    )
+                    .tag("pit", i as u32);
+                    x += 6.0;
+                }
+            }
+            (Kind::Pit, _) => {
+                d.rect(zone, Color::hex(0x1a1410)).tag("pit", i as u32);
+            }
             (Kind::Boulders, Stage::Ready | Stage::Heaving { .. }) => {
                 for n in 0..t.count {
                     let col = n % 3;
@@ -288,6 +348,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
                     match t.kind {
                         Kind::Boulders => boulder(d, p, r, n as u32),
                         Kind::Log => log(d, p, zone.w, i as u32),
+                        Kind::Pit => {}
                     }
                 }
             }
@@ -296,6 +357,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
                     match t.kind {
                         Kind::Boulders => boulder(d, *land, r, n as u32),
                         Kind::Log => log(d, *land, zone.w, i as u32),
+                        Kind::Pit => {}
                     }
                 }
             }
