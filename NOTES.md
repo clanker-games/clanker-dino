@@ -38,3 +38,4 @@ v0.3, dated today, and commits nothing. -->
 ## Fixes
 
 - Spears stuck in a dinosaur are wooden shafts rising from its back, not pale lines that looked like arms.
+- Spears on the ground and in flight are wooden shafts with flint heads, and a flying spear casts a shadow.

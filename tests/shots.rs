@@ -364,3 +364,38 @@ fn dinos() {
         shot(&world, &format!("dinos_{}", species.name()));
     }
 }
+
+/// Spears on the ground, in flight and stuck in a stunned duckbill, close up.
+#[test]
+#[ignore]
+fn spears() {
+    use dino::dinos::{Dino, Species, State};
+    use dino::player::Flying;
+    let tuning = dino::Tuning::default();
+    let carry = dino::Carry::new(&tuning);
+    let mut world = World::begin(1, tuning.clone(), carry, None, "hunt");
+    let row = world.row(Species::Duckbill).clone();
+    let center = dino::pt(world.tuning.valley.pasture);
+    world.dinos.clear();
+    let mut d = Dino::new(1, Species::Duckbill, center + vec2(40.0, 0.0), 2.6, &row);
+    d.state = State::Stunned;
+    d.spears = 3;
+    world.dinos.push(d);
+    world.spears.ground = (0..5)
+        .map(|i| center + vec2(-60.0 + 14.0 * i as f32, 30.0 + 3.0 * (i % 2) as f32))
+        .collect();
+    world.spears.flying = (0..4)
+        .map(|i| {
+            let a = vec2([1.0, 0.6, -0.4, 0.2][i], [0.1, 0.8, 0.9, -1.0][i]);
+            Flying {
+                pos: center + vec2(-50.0 + 28.0 * i as f32, -30.0),
+                vel: a,
+                left: 50.0,
+            }
+        })
+        .collect();
+    world.player.pos = center + vec2(-80.0, 0.0);
+    world.tick = 13;
+    world.camera = center - vec2(320.0, 180.0);
+    shot(&world, "spears");
+}

@@ -101,6 +101,15 @@ def main():
         "stuck_spear", frames, origin=dinos.SPEAR_ORIGIN,
         comment=f"A spear stuck in a dinosaur: {dinos.HEADINGS} headings, each leaning\n"
                 "to the dinosaur's right, then its left. The origin is the wound."))
+    frames = []
+    for f in dinos.lying_spears():
+        c = Canvas(len(f[0]), len(f))
+        c.px = f
+        frames.append(c)
+    lines.append(sprite_text(
+        "spear", frames, origin=dinos.LYING_ORIGIN,
+        comment=f"A spear on the ground or in flight: {dinos.HEADINGS} headings, the head\n"
+                "pointing clockwise from east. The origin is its middle."))
     sheet.save(os.path.join(ROOT, "dinos.png"), optimize=True)
     with open(os.path.join(ROOT, "dinos.sprites"), "w") as f:
         f.write("\n".join(lines))

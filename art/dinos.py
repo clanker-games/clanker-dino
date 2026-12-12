@@ -704,3 +704,37 @@ def stuck_spears():
                     rows[y][x] = k
             frames.append(rows)
     return frames
+
+
+LYING_SIZE = 15
+LYING_ORIGIN = (7, 7)
+
+
+def lying_spears():
+    """A spear lying flat, on the ground or in flight, for each of the 16
+    headings: the flint head at the front, a bone binding behind it, then the
+    wooden shaft, lit on its upper edge. The engine draws the outline."""
+    frames = []
+    for h in range(HEADINGS):
+        a = h * 2 * math.pi / HEADINGS
+        fx, fy = math.cos(a), math.sin(a)
+        rows = [["." for _ in range(LYING_SIZE)] for _ in range(LYING_SIZE)]
+        ox, oy = LYING_ORIGIN
+        half = 5.5
+        steps = 30
+        for i in range(steps + 1):
+            t = i / steps
+            x = int(round(ox + fx * half * (2 * t - 1)))
+            y = int(round(oy + fy * half * (2 * t - 1)))
+            if t > 0.86:
+                k = "t"
+            elif t > 0.78:
+                k = "r"
+            elif t > 0.68:
+                k = "E"
+            else:
+                k = "n" if t > 0.25 else "m"
+            if 0 <= x < LYING_SIZE and 0 <= y < LYING_SIZE:
+                rows[y][x] = k
+        frames.append(rows)
+    return frames

@@ -52,6 +52,10 @@ fn every_species_has_its_sprite_and_shadow_at_every_heading() {
         assets().sprite("stuck_spear").map(|s| s.frame_count()),
         Some((HEADINGS * 2) as usize)
     );
+    assert_eq!(
+        assets().sprite("spear").map(|s| s.frame_count()),
+        Some(HEADINGS as usize)
+    );
 }
 
 #[test]
@@ -98,4 +102,15 @@ fn each_sprite_is_the_size_of_the_body_the_hunt_moves() {
             yd(row.width)
         );
     }
+}
+
+#[test]
+fn a_spear_points_along_its_flight() {
+    use dino::player::spear_frame;
+    use engine::prelude::vec2;
+    assert_eq!(spear_frame(vec2(1.0, 0.0)), 0);
+    assert_eq!(spear_frame(vec2(0.0, 3.0)), 4);
+    assert_eq!(spear_frame(vec2(-2.0, 0.1)), 8);
+    assert_eq!(spear_frame(vec2(0.0, -1.0)), 12);
+    assert_eq!(spear_frame(vec2(1.0, -0.2)), 15);
 }

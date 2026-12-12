@@ -431,15 +431,59 @@ pub fn hurt(p: &mut Player, t: &PlayerTuning, harm: u32, from: Vec2, events: &mu
     }
 }
 
+/// The 16 headings of the spear sprite, clockwise from east, as unit vectors
+/// (a table, so no trig runs in the draw).
+const R2: f32 = std::f32::consts::FRAC_1_SQRT_2;
+const SPEAR_DIRS: [(f32, f32); 16] = [
+    (1.0, 0.0),
+    (0.9239, 0.3827),
+    (R2, R2),
+    (0.3827, 0.9239),
+    (0.0, 1.0),
+    (-0.3827, 0.9239),
+    (-R2, R2),
+    (-0.9239, 0.3827),
+    (-1.0, 0.0),
+    (-0.9239, -0.3827),
+    (-R2, -R2),
+    (-0.3827, -0.9239),
+    (0.0, -1.0),
+    (0.3827, -0.9239),
+    (R2, -R2),
+    (0.9239, -0.3827),
+];
+
+/// The spear sprite's frame that points closest along `dir`.
+pub fn spear_frame(dir: Vec2) -> u32 {
+    let mut best = 0;
+    let mut most = f32::MIN;
+    for (i, (x, y)) in SPEAR_DIRS.iter().enumerate() {
+        let dot = dir.x * x + dir.y * y;
+        if dot > most {
+            most = dot;
+            best = i as u32;
+        }
+    }
+    best
+}
+
+/// Spears on the ground, each lying at a heading set by where it lies, and
+/// spears in flight along their path, a little above their shadow.
 pub fn draw_spears(spears: &Spears, d: &mut DrawList) {
-    let color = Color::hex(0xd8c8a0);
     for (i, s) in spears.ground.iter().enumerate() {
-        d.stroke(&[*s + vec2(-3.0, 2.0), *s + vec2(3.0, -2.0)], 1.5, color)
+        let lie = ((s.x.round() as i32) * 7 + (s.y.round() as i32) * 13).rem_euclid(16) as u32;
+        d.sprite("spear", *s)
+            .frame(lie)
             .tag("ground_spear", i as u32);
     }
     for (i, s) in spears.flying.iter().enumerate() {
-        let back = s.vel.normalized() * 6.0;
-        d.stroke(&[s.pos - back, s.pos], 1.5, color)
+        let frame = spear_frame(s.vel);
+        d.sprite("spear", s.pos)
+            .frame(frame)
+            .blend(Blend::Darker)
+            .tag("flying_spear", i as u32);
+        d.sprite("spear", s.pos - vec2(0.0, 5.0))
+            .frame(frame)
             .tag("flying_spear", i as u32);
     }
 }
