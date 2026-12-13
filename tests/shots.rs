@@ -283,14 +283,15 @@ fn shots() {
 }
 
 /// Every sprite and map of the assets on one sheet, for a person to look at:
-/// all but the dinosaurs, whose hundreds of frames would make it too big for
-/// one picture. assets/dinos.png holds those as they are.
+/// all but the dinosaurs and the people, whose hundreds of frames would make
+/// it too big for one picture. assets/dinos.png and assets/people.png hold
+/// those as they are.
 #[test]
 #[ignore]
 fn sheet() {
     let files: Vec<AssetFile<'static>> = <World as Game>::ASSETS
         .iter()
-        .filter(|f| !f.name.starts_with("dinos."))
+        .filter(|f| !f.name.starts_with("dinos.") && !f.name.starts_with("people."))
         .copied()
         .collect();
     let assets = match engine::assets::Assets::load(&files) {
