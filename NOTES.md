@@ -11,6 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v0.1 · 2026-12-13
+
+## Gameplay
+
 - The first hunt: a valley with a ravine, a duckbill herd and a raptor. Lure the raptor into the ravine and blow the horn, and Oru's squad on the lip brings the boulders down on it.
 - Plan the hunt first: where each of three squads stands, and three rules each that say what it does and when, in order.
 - A second trap: a log over a gap north of the pasture that takes a squad of three to lever off.
