@@ -30,7 +30,7 @@ sim = { path = "../clanker-engine/crates/sim" }
 play = { path = "../clanker-engine/crates/play" }
 ship = { path = "../clanker-engine/crates/ship" }
 dino = { path = "." }
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -53,4 +53,4 @@ opt-level = 0
 # The engine's commit this game is built with, which CI checks out beside it.
 # `cargo ship pin` writes it (A99).
 [workspace.metadata.engine]
-rev = "01d0c978f00cffbe5bf37916d3e02c2bf6f49267"
+rev = "f973398f23acbbe5e7b66c3b2db542a591fff56c"
