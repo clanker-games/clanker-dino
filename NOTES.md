@@ -26,6 +26,7 @@ v0.3, dated today, and commits nothing. -->
 - Upgrade the village to grow every squad, add a fourth rule, carry more spears, or grow faster.
 - Walk back onto the trail home to give up a hunt and keep what you carry.
 - The dinosaurs are pixel art now: they face 16 ways, walk, crouch and flash before they strike, slump with stars over their head when stunned, lie on their side when dead and cast shadows.
+- The hunters are pixel art too: they face 16 ways, walk, thrust, throw and fall, each squad's leader wears a feather, and the spear stays in the hand whichever way they turn.
 
 ## Interface
 

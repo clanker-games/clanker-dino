@@ -814,7 +814,8 @@ impl Game for World {
 
     /// Every file in `assets/`, by its path from that folder, embedded with
     /// `include_bytes!`: the palette, the sprites and the ground maps, which
-    /// `python3 art/make_assets.py` and `python3 art/make_dinos.py` write. A test (tests/terrain.rs) fails on a
+    /// `python3 art/make_assets.py`, `python3 art/make_dinos.py` and
+    /// `python3 art/make_people.py` write. A test (tests/terrain.rs) fails on a
     /// file there that this list leaves out.
     const ASSETS: &'static [AssetFile<'static>] = &[
         AssetFile {
@@ -836,6 +837,14 @@ impl Game for World {
         AssetFile {
             name: "dinos.sprites",
             bytes: include_bytes!("../assets/dinos.sprites"),
+        },
+        AssetFile {
+            name: "people.png",
+            bytes: include_bytes!("../assets/people.png"),
+        },
+        AssetFile {
+            name: "people.sprites",
+            bytes: include_bytes!("../assets/people.sprites"),
         },
         AssetFile {
             name: "ground.map",

@@ -2,6 +2,7 @@
 //! by `cargo test`; run with `cargo test --test shots -- --ignored`.
 
 use dino::{Event, World};
+use engine::Image;
 use engine::prelude::*;
 
 mod common;
@@ -398,4 +399,95 @@ fn spears() {
     world.tick = 13;
     world.camera = center - vec2(320.0, 180.0);
     shot(&world, "spears");
+}
+
+/// Canvas pixels `w` by `h` from (`left`, `top`) of a frame, into `into` at
+/// (`x`, `y`).
+fn paste(
+    frame: &Framebuffer,
+    (left, top): (u32, u32),
+    (w, h): (u32, u32),
+    into: &mut Image,
+    (x, y): (u32, u32),
+) {
+    for row in 0..h {
+        for column in 0..w {
+            into.set_pixel(x + column, y + row, frame.pixel(left + column, top + row));
+        }
+    }
+}
+
+/// The hunters close up, written to `out/art4/`: `people_turn.png`, the player
+/// at eight headings with the spear in hand, then thrusting, throwing and down;
+/// `people_squad.png`, a squad of three round the player; and `people_scene.png`,
+/// the whole canvas there.
+#[test]
+#[ignore]
+fn people() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("out/art4");
+    std::fs::create_dir_all(&dir).expect("out/art4");
+    let mut world = common::world("ravine");
+    world.dinos.clear();
+    let at = world.player.pos;
+    world.camera = vec2((at.x - 320.0).floor(), (at.y - 180.0).floor());
+    let (cx, cy) = (
+        (at.x - world.camera.x) as u32,
+        (at.y - world.camera.y) as u32,
+    );
+    let cell = 30;
+    let poses = 8 + 3;
+    let top = cell * 2 / 3;
+    let mut turn = Image::new(cell * poses, cell, Color::BLACK);
+    for n in 0..poses {
+        let mut w = world.clone();
+        for squad in &mut w.squads {
+            for m in &mut squad.members {
+                m.on_field = false;
+            }
+        }
+        w.player.aim = (n.min(7)) as f32 * std::f32::consts::FRAC_PI_4;
+        match n {
+            8 => w.player.thrusting = 8,
+            9 => w.player.throw_wait = steps_of_throw(&w),
+            10 => w.player.down = true,
+            _ => {}
+        }
+        let frame = render(&w, Overlay::Off);
+        paste(
+            &frame,
+            (cx - cell / 2, cy - top),
+            (cell, cell),
+            &mut turn,
+            (n * cell, 0),
+        );
+    }
+    turn.write_png(dir.join("people_turn.png"), 6)
+        .expect("a png");
+
+    let mut w = world.clone();
+    w.player.aim = 0.4;
+    let mut n = 0;
+    for squad in &mut w.squads {
+        for m in &mut squad.members {
+            let a = n as f32 * 2.1 + 0.6;
+            m.pos = at + vec2(trig::cos(a), trig::sin(a)) * 14.0;
+            m.on_field = true;
+            n += 1;
+        }
+    }
+    let frame = render(&w, Overlay::Off);
+    let mut squad = Image::new(64, 56, Color::BLACK);
+    paste(&frame, (cx - 32, cy - 30), (64, 56), &mut squad, (0, 0));
+    squad
+        .write_png(dir.join("people_squad.png"), 6)
+        .expect("a png");
+    frame
+        .to_image()
+        .write_png(dir.join("people_scene.png"), 2)
+        .expect("a png");
+}
+
+/// The throw_wait just after a throw.
+fn steps_of_throw(world: &World) -> u32 {
+    dino::steps(world.tuning.player.throw_gap)
 }

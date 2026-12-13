@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::dinos::Species;
 use crate::noise::NoiseKind;
-use crate::player::Flying;
+use crate::player::{Flying, THROW_SHOWN, person_frame, pose};
 use crate::traps;
 use crate::valley;
 use crate::{Event, World, pt, steps, yd};
@@ -245,6 +245,15 @@ pub struct Member {
     /// Its own spears, for a fight.
     pub spears: u32,
     pub throw_wait: u32,
+    /// Radians: the way it faces, the way it last walked or threw.
+    #[serde(default)]
+    pub face: f32,
+    /// Pixels walked, for the steps of the walk drawn.
+    #[serde(default)]
+    pub walked: f32,
+    /// Whether it moved this step.
+    #[serde(default)]
+    pub moving: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -287,6 +296,9 @@ impl Squad {
                 on_field: true,
                 spears: tuning.spears,
                 throw_wait: 0,
+                face: 0.0,
+                walked: 0.0,
+                moving: false,
             })
             .collect();
         Squad {
@@ -530,10 +542,15 @@ fn step_squad(world: &mut World, i: usize, events: &mut Vec<Event>) {
         .enumerate()
     {
         let to = goal + offset(slot as u32) - m.pos;
+        let before = m.pos;
         if to.length() > 1.0 {
             let step = to.normalized() * yd(speed).min(to.length() / DT) * DT;
             m.pos = valley::move_body(&valley, m.pos, step, RADIUS);
+            m.face = step.angle();
         }
+        let moved = m.pos.distance(before);
+        m.moving = moved > 0.01;
+        m.walked = (m.walked + moved) % crate::player::WALK_CYCLE;
         if doing == Doing::Flee && m.pos.distance(valley.home()) <= yd(3.0) {
             m.on_field = false;
         }
@@ -584,6 +601,7 @@ fn throw(world: &mut World, i: usize, events: &mut Vec<Event>) {
         let way = (*q - m.pos).normalized();
         m.spears -= 1;
         m.throw_wait = gap;
+        m.face = way.angle();
         world.spears.flying.push(Flying {
             pos: m.pos + way * (RADIUS + 1.0),
             vel: way * speed,
@@ -678,6 +696,7 @@ pub fn rout(world: &mut World) {
 /// The squads: each member, the leader marked, the rule that just fired over
 /// their heads, and their rules beside them while tuning.
 pub fn draw(world: &World, d: &mut DrawList) {
+    let gap = steps(world.tuning.squads.throw_gap);
     for squad in &world.squads {
         for (n, m) in squad.members.iter().enumerate() {
             if !m.on_field {
@@ -691,24 +710,29 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 Color::hex(0x101810).with_alpha(90),
             )
             .tag("member", id);
-            if !m.alive {
-                d.ellipse(m.pos, 3.5, 2.0, Color::hex(0x6a4a3a))
-                    .tag("member", id);
-                continue;
+            // The leader wears a feather. A member holds a spear at its hand's
+            // point while it has one (A153).
+            let sprite = if n == 0 {
+                "person_leader"
+            } else {
+                "person_member"
+            };
+            let pose = if !m.alive {
+                pose::DOWN
+            } else if m.throw_wait + THROW_SHOWN > gap {
+                pose::THROW
+            } else if m.moving {
+                pose::WALK
+            } else {
+                pose::STAND
+            };
+            let mut person = d
+                .sprite(sprite, m.pos)
+                .frame(person_frame(m.face, pose, m.walked));
+            if m.spears > 0 {
+                person = person.hold("held_spear", 0, "hand");
             }
-            d.circle(m.pos, RADIUS + 1.0, Color::hex(0x1c2a38))
-                .tag("member", id);
-            d.circle(m.pos, RADIUS, Color::hex(0x6a9ac0))
-                .tag("member", id);
-            if n == 0 {
-                // The leader's feather.
-                d.line(
-                    m.pos + vec2(0.0, -2.0),
-                    m.pos + vec2(1.5, -5.0),
-                    Color::hex(0xe0c040),
-                )
-                .tag("leader", squad.id);
-            }
+            person.tag("member", id);
         }
         let Some(head) = squad.center() else { continue };
         if squad.shown > 0

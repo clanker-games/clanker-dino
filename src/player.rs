@@ -87,6 +87,12 @@ pub struct Player {
     pub thrusting: u32,
     /// Pixels walked since the last stride's noise.
     pub stride: f32,
+    /// Pixels walked, for the steps of the walk drawn.
+    #[serde(default)]
+    pub walked: f32,
+    /// Whether it moved this step.
+    #[serde(default)]
+    pub moving: bool,
 }
 
 impl Player {
@@ -112,6 +118,8 @@ impl Player {
             horn_wait: 0,
             thrusting: 0,
             stride: 0.0,
+            walked: 0.0,
+            moving: false,
         }
     }
 
@@ -220,6 +228,9 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<
     }
     let before = p.pos;
     p.pos = valley::move_body(&world.tuning.valley, p.pos, delta, RADIUS);
+    let moved = p.pos.distance(before);
+    p.moving = moved > 0.01;
+    p.walked = (p.walked + moved) % WALK_CYCLE;
     if loud > 0.0 {
         p.stride += p.pos.distance(before);
         let stride = yd(if p.sprinting {
@@ -488,8 +499,40 @@ pub fn draw_spears(spears: &Spears, d: &mut DrawList) {
     }
 }
 
-/// The player: shadow, body, the spear in hand along the aim, and a flash
-/// while hurt.
+/// Pixels walked for the four steps of a walk drawn.
+pub const WALK_CYCLE: f32 = 16.0;
+
+/// Steps the arm stays back after a throw.
+pub const THROW_SHOWN: u32 = 10;
+
+/// The frame of a person sprite (art/people.py): one of 16 headings,
+/// clockwise from east, of eight poses each.
+pub mod pose {
+    pub const STAND: u32 = 0;
+    pub const WALK: u32 = 1;
+    pub const THRUST: u32 = 5;
+    pub const THROW: u32 = 6;
+    pub const DOWN: u32 = 7;
+    pub const COUNT: u32 = 8;
+}
+
+/// The frame of a person facing `angle` radians in `pose`; a walk takes its
+/// step from `walked`.
+pub fn person_frame(angle: f32, pose: u32, walked: f32) -> u32 {
+    let turn = std::f32::consts::TAU / 16.0;
+    let heading = (angle / turn).round().rem_euclid(16.0) as u32 % 16;
+    let pose = if pose == pose::WALK {
+        pose::WALK + ((walked / (WALK_CYCLE / 4.0)) as u32 % 4)
+    } else {
+        pose
+    };
+    heading * pose::COUNT + pose
+}
+
+/// The player: shadow, then the hunter holding a spear while it has one, and
+/// the aim. The spear is a sprite of its own the engine draws at the hand's
+/// point (A153), so it lines up with the hand in every frame and heading. The
+/// hunter blinks while hurt.
 pub fn draw(world: &World, d: &mut DrawList) {
     let p = &world.player;
     let face = p.facing();
@@ -500,35 +543,31 @@ pub fn draw(world: &World, d: &mut DrawList) {
         Color::hex(0x101810).with_alpha(90),
     )
     .tag("player", 0);
-    if p.down {
-        d.ellipse(p.pos, 4.0, 2.5, Color::hex(0x8a5a40))
-            .tag("player", 0);
-        return;
-    }
-    let flash = p.safe > 0 && (p.safe / 4).is_multiple_of(2);
-    let body = if flash {
-        Color::hex(0xf0e0d0)
+    let throw_steps = crate::steps(world.tuning.player.throw_gap);
+    let pose = if p.down {
+        pose::DOWN
+    } else if p.thrusting > 0 {
+        pose::THRUST
+    } else if p.throw_wait + THROW_SHOWN > throw_steps {
+        pose::THROW
+    } else if p.moving {
+        pose::WALK
     } else {
-        Color::hex(0xc8885a)
+        pose::STAND
     };
-    d.circle(p.pos, RADIUS + 1.0, Color::hex(0x2a1a10))
-        .tag("player", 0);
-    d.circle(p.pos, RADIUS, body).tag("player", 0);
-    d.circle(p.pos + face * 1.2, 1.6, Color::hex(0x3a2a1a))
-        .tag("player", 0);
+    let flash = !p.down && p.safe > 0 && (p.safe / 4).is_multiple_of(2);
+    let mut hunter = d
+        .sprite("person_player", p.pos)
+        .frame(person_frame(p.aim, pose, p.walked));
     if p.spears > 0 {
-        let reach = if p.thrusting > 0 {
-            yd(world.tuning.player.thrust_reach)
-        } else {
-            5.0
-        };
-        let side = face.perpendicular() * 2.0;
-        d.stroke(
-            &[p.pos + side - face * 3.0, p.pos + side + face * reach],
-            1.5,
-            Color::hex(0xd8c8a0),
-        )
-        .tag("held_spear", 0);
+        hunter = hunter.hold("held_spear", 0, "hand");
+    }
+    if flash {
+        hunter = hunter.blend(Blend::Add);
+    }
+    hunter.tag("player", 0);
+    if p.down {
+        return;
     }
     // The aim, a short mark toward the pointer.
     d.stroke(
