@@ -29,6 +29,7 @@ pub mod scenery;
 pub mod squads;
 pub mod stock;
 pub mod terrain;
+pub mod tracks;
 pub mod traps;
 pub mod valley;
 pub mod village;
@@ -463,6 +464,9 @@ pub struct World {
     /// Flocks in the grass (birds.rs), for the eye.
     #[serde(default)]
     pub birds: birds::Birds,
+    /// Footprints that fade (tracks.rs).
+    #[serde(default)]
+    pub tracks: tracks::Tracks,
 }
 
 impl World {
@@ -514,6 +518,7 @@ impl World {
             results: None,
             paused: false,
             birds: birds::Birds::default(),
+            tracks: tracks::Tracks::default(),
             tuning,
         };
         scenarios::setup(&mut world, start);
@@ -632,6 +637,7 @@ impl World {
         nets::step(self, events);
         self.step_baits(events);
         birds::step(self);
+        tracks::step(self);
         camera::follow(self, input);
     }
 
@@ -1001,6 +1007,7 @@ impl Game for World {
         let (w, h) = <World as Game>::CANVAS_SIZE;
         let view = Rect::new(self.camera.x, self.camera.y, w as f32, h as f32);
         terrain::draw(self, view, d);
+        tracks::draw(self, view, d);
         regions::draw(self, d);
         traps::draw(self, d);
         stock::draw(self, d);
