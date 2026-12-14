@@ -96,7 +96,7 @@ fn the_hunt_board_explains_the_squad_then_the_lesson_points_to_the_gate() {
     let mut frame = DrawList::new();
     world.draw(&mut frame);
     assert!(frame.tagged("plan_note").next().is_some());
-    assert!(frame.tagged("plan_help").next().is_none());
+    assert!(frame.tagged("plan_words").next().is_none());
     press(&mut world, ENTER);
     assert_eq!(world.phase, Phase::Village);
     common::step(&mut world, Input::NONE);

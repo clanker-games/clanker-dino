@@ -37,37 +37,41 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let k = (p.stamina / t.stamina.max(1.0)).clamp(0.0, 1.0);
     d.rect(Rect::new(x, 7.0, 60.0 * k, 6.0), Color::hex(0xc8b860))
         .tag("stamina", 1);
-    d.text(vec2(x + 70.0, 6.0), format!("spears {}", p.spears), ink)
+    d.text(vec2(x + 4.0, 17.0), "run", dim).tag("stamina", 2);
+    // The gear: what is left in hand, and the horn with its wait as a bar.
+    let gear = x + 74.0;
+    d.text(vec2(gear, 6.0), format!("Spears {}", p.spears), ink)
         .tag("spears", 0);
-    let horn = if p.horn_wait == 0 {
-        "horn ready (Shift)"
-    } else {
-        "horn ..."
-    };
     d.text(
-        vec2(x + 150.0, 6.0),
-        horn,
-        if p.horn_wait == 0 { ink } else { dim },
-    )
-    .tag("horn", 0);
-    let nets = if p.nets > 0 {
-        format!("nets {} (1: lay)", p.nets)
-    } else {
-        "nets 0".to_string()
-    };
-    d.text(
-        vec2(x + 70.0, 18.0),
-        nets,
+        vec2(gear + 80.0, 6.0),
+        format!("Nets {}", p.nets),
         if p.nets > 0 { ink } else { dim },
     )
     .tag("nets", 0);
-    if !world.pouch.is_empty() {
-        d.text(
-            vec2(x + 150.0, 18.0),
-            format!("pouch: {}", world.pouch.text()),
-            ink,
+    let gap = crate::steps(world.tuning.player.horn_gap).max(1) as f32;
+    let ready = 1.0 - (p.horn_wait as f32 / gap).clamp(0.0, 1.0);
+    let (horn, color) = if p.horn_wait == 0 {
+        ("Horn: Shift", ink)
+    } else {
+        ("Horn", dim)
+    };
+    d.text(vec2(gear, 18.0), horn, color).tag("horn", 0);
+    if p.horn_wait > 0 {
+        d.rect(
+            Rect::new(gear + 40.0, 20.0, 40.0, 4.0),
+            Color::hex(0x3a3a30),
         )
-        .tag("pouch", 0);
+        .tag("horn", 1);
+        d.rect(
+            Rect::new(gear + 40.0, 20.0, 40.0 * ready, 4.0),
+            Color::hex(0xc8b860),
+        )
+        .tag("horn", 1);
+    }
+    if !world.pouch.is_empty() {
+        let mut text = format!("Pouch: {}", world.pouch.text());
+        text.truncate(28);
+        d.text(vec2(gear + 104.0, 18.0), text, ink).tag("pouch", 0);
     }
     let short = world.squads.len() > 3;
     for (n, squad) in world.squads.iter().enumerate() {
@@ -90,7 +94,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 squad.members.len(),
                 doing
             );
-            let x = 390.0 + (n / 3) as f32 * 126.0;
+            let x = 392.0 + (n / 3) as f32 * 124.0;
             (text, vec2(x, 4.0 + (n % 3) as f32 * 10.0))
         } else {
             let text = format!(
@@ -102,7 +106,17 @@ pub fn draw(world: &World, d: &mut DrawList) {
             );
             (text, vec2(420.0, 4.0 + n as f32 * 10.0))
         };
-        d.text(at, text, ink).tag("squad_status", squad.id);
+        // Each squad's mark in its plan-screen color; what it does in a color
+        // that says how it goes.
+        d.circle(at + vec2(-6.0, 3.5), 2.5, crate::plan::squad_color(n))
+            .tag("squad_status", squad.id);
+        let color = match squad.doing {
+            Doing::Flee => Color::hex(0xd4806a),
+            Doing::Home => dim,
+            Doing::Trap | Doing::Fight => Color::hex(0xf0c850),
+            Doing::Hold => ink,
+        };
+        d.text(at, text, color).tag("squad_status", squad.id);
     }
     let r = world.carry.region;
     let taught = crate::intro::draw_hunt(world, d);
@@ -128,9 +142,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
         )),
         Phase::Rout => Some("YOU ARE DOWN. THE SQUADS RUN.".to_string()),
         Phase::Over => Some(if world.quarry_down() {
-            "HUNT WON. Enter to go home.".to_string()
+            "HUNT WON. Enter: go home.".to_string()
         } else {
-            "HUNT LOST. Enter to go home.".to_string()
+            "HUNT LOST. Enter: go home.".to_string()
         }),
         _ => None,
     };

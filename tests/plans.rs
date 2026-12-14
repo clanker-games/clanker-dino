@@ -288,9 +288,8 @@ fn the_plan_screen_moves_a_rule_and_the_hunt_follows_it() {
 fn a_click_on_the_map_stands_the_squad_on_that_spot() {
     let mut world = common::world("plan");
     let tuning = world.tuning.clone();
-    // The plan screen's map: the valley at 0.6 px a yard from (482, 254).
-    let lip = tuning.squads.spots[LIP].at;
-    let p = vec2(482.0 + lip[0] * 0.6, 254.0 + lip[1] * 0.6);
+    // Where the plan screen's map draws the lip.
+    let p = dino::plan::on_map(tuning.squads.spots[LIP].at);
     assert_ne!(world.plan.squads[2].spot, LIP);
     press(
         &mut world,

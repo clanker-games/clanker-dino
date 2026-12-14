@@ -374,17 +374,17 @@ pub fn draw_hunt(world: &World, d: &mut DrawList) -> bool {
     }
 }
 
-/// The line in the plan screen while the first hunt is ahead: what Oru's
-/// squad will do, in words.
-pub fn plan_note(world: &World) -> Option<[&'static str; 3]> {
+/// The words in the plan screen while the first hunt is ahead: what Oru's
+/// squad will do.
+pub fn plan_note(world: &World) -> Option<&'static str> {
     if !world.carry.intro || world.carry.won > 0 || world.plan.tab != 0 {
         return None;
     }
-    Some([
-        "Oru's squad waits on the ravine's lip. Their first rule: when you",
-        "blow the horn, they drop the boulders. Lead the raptor under the",
-        "lip, then Shift for the horn. Enter takes you back to the village.",
-    ])
+    Some(
+        "Oru's squad waits on the ravine's lip. Their first rule: when you blow the horn, \
+         they drop the boulders. Lead the raptor into the ravine, and blow the horn \
+         (Shift) as it reaches the rocks. Then spear it while it is stunned.",
+    )
 }
 
 /// Tuning for the easy start.

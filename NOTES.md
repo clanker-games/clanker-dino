@@ -17,6 +17,8 @@ v0.3, dated today, and commits nothing. -->
 
 - A guided first hunt: a line at the bottom says what to do next and a yellow arrow points the way, and a big cue says when to blow the horn and when to dodge.
 - The village's top line is shorter, and a shut station says when it opens.
+- The plan screen is easier to read: a title for where you are, smaller rows, each squad's rules spelled out in words, a bigger map, and the keys on one bar at the bottom.
+- The hunt's top bar shows the horn filling back up, and each squad in its color, with what it is doing colored by how it is going.
 
 ## Fixes
 

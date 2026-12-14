@@ -24,6 +24,18 @@ Matthew played the v0.2 build and asked (2026-12-13, 10:37 PM ET) for a pass on 
 - Defaults taken: the order things open in (above); the horn cue's lead, 8 yards short of the boulders' zone (`[intro] horn_lead`); the bar's place, the bottom line where the region's objective was, which comes back once the lesson is done; Z, the engine's name for the run button, in the lesson's words (Space runs too).
 - Checks, `tests/intro.rs`: the lessons are well formed and every line fits the bar; a new game has one squad, one tab and the hunt board's lesson, and the workbench and longhouse do not open; the board shows the note and the lesson moves to the gate; a bot that does only what each step says, horning when the cue says, wins the first hunt on 4 seeds of 4, seeing the steps in order; the horn cue shows only in its window; the workbench opens after a hunt, the lesson comes back for the next hunt, wins bring the second squad, the longhouse and the third; `0` opens everything; an old save loads with everything open. Pictures: `out/ux/after/` (`cargo test --release --test intro -- --ignored`).
 
+**A clearer plan screen and HUD.** The plan screen wrote everything at twice the size, so the rows ran into the tally and the help, the Start row sat over the counts, five lines of keys filled the foot, and the map was a small box in the corner. Now:
+
+- A title says where you are: the hunt board on a squad's tab, the workbench on Craft, the longhouse on Home, with the tally at the top right.
+- The tabs are labeled boxes in the squads' colors; with many tabs each shows as much of its name as fits.
+- The rows are in normal-size text with a band behind the picked one. Start is a button at the foot of the left column.
+- Under a squad's rows, a box says its rules in plain words, first rule first ("When you blow the horn, they spring a trap they can reach"), from `When::meaning` and `Then::meaning`. Before the first win, Oru's tab shows how the first hunt goes there instead.
+- The map is bigger (0.9 px a yard, was 0.6) in the right column, with what the hunt takes, the raptor's wounds, the objectives on Home, and the hunt's keys under it. The screen's own keys are on the bottom bar, as in the village and the hunt.
+- The longhouse's gear rows line up with the costs.
+- The hunt HUD names spears and nets side by side, shows the horn's wait as a bar, marks each squad in its plan color and colors what it is doing (yellow to the trap or fighting, red running home, grey home).
+- Defaults taken: the titles' words, the layout above, and "meat-eater" for a predator in the rules' words.
+- Checks: every suite passes; the map click test now asks the plan screen where the lip is (`plan::on_map`). Pictures: `out/ux/after/menu_*.png` and `hud_*.png` against `out/ux/before/`.
+
 ## Status, 2026-12-12
 
 **Art pass (2026-12-12):** each region has a look (`[valley] look`: ravine, flats, ridge, basin) drawn by `scenery.rs`: its own ground, patches, plants and rock with south faces and shadows; the village has thatched huts, a fire ring, racks, props by each station, a tree line and gate posts (no walls, per the design). Gameplay, collision and tuning are unchanged; `tests/scenery.rs` checks the looks differ and stay put.

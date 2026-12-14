@@ -107,6 +107,19 @@ impl When {
             When::Kind(species) => format!("a {} near", species.name()),
         }
     }
+
+    /// The same, as a sentence's start: "When the horn sounds".
+    pub fn meaning(self) -> String {
+        match self {
+            When::Never => "Never".to_string(),
+            When::Horn => "When you blow the horn".to_string(),
+            When::Near(n) => format!("When a meat-eater comes within {n} yards of them"),
+            When::Approach(n) => format!("When a meat-eater closes in, {n} yards off"),
+            When::Wounded(n) => format!("When a big one is down to {n}% health"),
+            When::Lost => "When one of them falls".to_string(),
+            When::Kind(species) => format!("When a {} comes near", species.name()),
+        }
+    }
 }
 
 /// What a rule does.
@@ -146,6 +159,18 @@ impl Then {
             Then::Shout => "shout",
             Then::Bait => "lay bait",
             Then::Flee => "flee",
+        }
+    }
+
+    /// The same, as a sentence's end: "they spring a trap".
+    pub fn meaning(self) -> &'static str {
+        match self {
+            Then::Hold => "they hold their ground",
+            Then::Trap => "they spring a trap they can reach",
+            Then::Fight => "they throw their spears at it",
+            Then::Shout => "they shout to draw it to them",
+            Then::Bait => "they lay meat as bait",
+            Then::Flee => "they run home",
         }
     }
 }

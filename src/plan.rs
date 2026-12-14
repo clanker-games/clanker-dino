@@ -208,38 +208,61 @@ fn change(world: &mut World, row: usize, by: i32) {
     }
 }
 
-/// Where row `i` is drawn.
+/// Where row `i` is drawn: the tabs under the title, the rows down the left
+/// column a line apart, and the last, Start, a button at the column's foot.
 fn row_at(plan: &Plan, i: usize) -> f32 {
-    // Twenty pixels a row; closer when a fourth rule would push Start into
-    // the tally.
-    let gap = if plan.rows() > 9 { 15.0 } else { 20.0 };
     if i == TAB_ROW {
-        58.0
+        TABS_Y
+    } else if i + 1 == plan.rows() {
+        START_Y
     } else {
-        100.0 + (i - 1) as f32 * gap
+        // The longhouse has a heading over its upgrades, and a gap before
+        // the gear.
+        let lift = if !plan.on_village() {
+            0.0
+        } else if plan.upgrade_of(i).is_some() {
+            4.0
+        } else {
+            8.0
+        };
+        ROWS_Y + (i - 1) as f32 * ROW_GAP + lift
     }
 }
 
-/// The tabs' left edges and width: wide for up to five tabs, narrow and in
-/// small type for more.
+/// Where row `i`'s value starts.
+fn value_x(plan: &Plan) -> f32 {
+    if plan.on_village() { UP_X } else { VALUE_X }
+}
+
+const TABS_Y: f32 = 30.0;
+const ROWS_Y: f32 = 74.0;
+const ROW_GAP: f32 = 16.0;
+const START_Y: f32 = 314.0;
+
+/// The tabs' left edges and width: up to a hundred pixels each, narrower
+/// when there are many.
 fn tab_x(tabs: usize, n: usize) -> f32 {
-    30.0 + n as f32 * tab_step(tabs)
+    16.0 + n as f32 * tab_step(tabs)
 }
 fn tab_step(tabs: usize) -> f32 {
-    if tabs <= 5 { 120.0 } else { 76.0 }
+    (392.0 / tabs.max(1) as f32).min(100.0).floor()
 }
 fn tab_w(tabs: usize) -> f32 {
-    tab_step(tabs) - 8.0
+    tab_step(tabs) - 4.0
 }
-const VALUE_X: f32 = 200.0;
+/// Where a row's value starts, after its label.
+const VALUE_X: f32 = 120.0;
 /// Where an upgrade's cost is written, after its name.
-const UP_X: f32 = 300.0;
+const UP_X: f32 = 186.0;
+/// The right column: the map, and what goes with it.
+const RIGHT_X: f32 = 416.0;
 
-/// The mini-map: the valley at this many pixels a yard, from this corner.
-const MAP_SCALE: f32 = 0.6;
-const MAP_AT: Vec2 = Vec2 { x: 482.0, y: 254.0 };
+/// The map: the valley at this many pixels a yard, from this corner.
+const MAP_SCALE: f32 = 0.9;
+const MAP_AT: Vec2 = Vec2 { x: 416.0, y: 30.0 };
 
-fn on_map(at: [f32; 2]) -> Vec2 {
+/// Where a place in the valley, in yards, is on the plan screen's map.
+pub fn on_map(at: [f32; 2]) -> Vec2 {
     MAP_AT + pt(at) * (MAP_SCALE / crate::YARD)
 }
 
@@ -318,7 +341,7 @@ fn click(world: &mut World, p: Vec2, events: &mut Vec<Event>) -> bool {
     }
     let rows = world.plan.rows();
     let Some(row) = (0..rows)
-        .find(|i| p.y >= row_at(&world.plan, *i) - 3.0 && p.y < row_at(&world.plan, *i) + 17.0)
+        .find(|i| p.y >= row_at(&world.plan, *i) - 4.0 && p.y < row_at(&world.plan, *i) + 12.0)
     else {
         return false;
     };
@@ -343,9 +366,9 @@ fn click(world: &mut World, p: Vec2, events: &mut Vec<Event>) -> bool {
         crate::village::upgrade(world, n, events);
         return false;
     }
-    if p.x >= VALUE_X {
-        let text = value_text(world, row);
-        let middle = VALUE_X + (text.len() as f32 + 4.0) * 8.0;
+    let x = value_x(&world.plan);
+    if p.x >= x {
+        let middle = x + shown_value(world, row).len() as f32 * 4.0;
         change(world, row, if p.x < middle { -1 } else { 1 });
     }
     false
@@ -413,82 +436,180 @@ pub fn squad_color(n: usize) -> Color {
     }
 }
 
-/// The plan screen.
+/// A row's value as drawn: in arrows, which the gear's rows have already.
+fn shown_value(world: &World, row: usize) -> String {
+    let text = value_text(world, row);
+    if world.plan.on_village() {
+        text
+    } else {
+        format!("< {text} >")
+    }
+}
+
+const INK: Color = Color::hex(0xe8e0c8);
+const DIM: Color = Color::hex(0x8a8670);
+const PICK: Color = Color::hex(0xf0c850);
+const PANEL: Color = Color::hex(0x2a3324);
+
+/// The plan screen: the title and the tally, the tabs, the tab's rows down
+/// the left, the map and what goes with it on the right, Start at the foot,
+/// and the keys on the bottom line.
 pub fn draw(world: &World, d: &mut DrawList) {
     let plan = &world.plan;
-    let ink = Color::hex(0xe8e0c8);
-    let dim = Color::hex(0x8a8670);
-    let pick = Color::hex(0xf0c850);
-    d.text_scaled(vec2(40.0, 20.0), "THE PLAN", 3, ink)
+    let title = if plan.on_craft() {
+        "THE WORKBENCH"
+    } else if plan.on_village() {
+        "THE LONGHOUSE"
+    } else {
+        "THE HUNT BOARD"
+    };
+    d.text_scaled(vec2(16.0, 8.0), title, 2, INK)
         .tag("plan_title", 0);
-    // The tabs: each squad's, and the crafting.
-    let mut names: Vec<String> = (0..plan.fielded).map(|n| leader(world, n)).collect();
+    draw_tally(world, d);
+    draw_tabs(world, d);
+    draw_map(world, d);
+    if plan.on_craft() {
+        draw_craft(world, d);
+    } else if plan.on_village() {
+        draw_village(world, d);
+    } else {
+        draw_squad(world, d);
+    }
+    draw_start(world, d);
+    draw_keys(world, d);
+}
+
+/// The tally, at the title's right.
+fn draw_tally(world: &World, d: &mut DrawList) {
+    let c = &world.carry;
+    let tally = format!("Hunts {}, won {}, lost {}", c.hunts, c.won, c.lost);
+    let w = tally.len() as f32 * 8.0;
+    d.text(vec2(632.0 - w, 12.0), tally, DIM)
+        .tag("plan_tally", 0);
+}
+
+/// The tabs: each squad's in its color, then the workbench's and the
+/// longhouse's.
+fn draw_tabs(world: &World, d: &mut DrawList) {
+    let plan = &world.plan;
     let tabs = plan.tabs();
-    let tab_scale = if tabs <= 5 { 2 } else { 1 };
+    let mut names: Vec<String> = (0..plan.fielded).map(|n| leader(world, n)).collect();
     names.push("Craft".to_string());
     names.push("Home".to_string());
     names.truncate(tabs);
+    let y = row_at(plan, TAB_ROW);
     for (n, name) in names.iter().enumerate() {
         let on = n == plan.tab;
         let x = tab_x(tabs, n);
-        let text = format!("{} {}", n + 1, name);
-        let color = if on { pick } else { dim };
-        let y = row_at(&world.plan, TAB_ROW) + if tab_scale == 1 { 4.0 } else { 0.0 };
-        d.text_scaled(vec2(x, y), text, tab_scale, color)
-            .tag("plan_tab", n as u32);
-        let line = if on && n < plan.fielded {
+        let w = tab_w(tabs);
+        let r = Rect::new(x, y - 3.0, w, 15.0);
+        let mark = if n < plan.fielded {
             squad_color(n)
-        } else if on {
-            pick
         } else {
-            dim.with_alpha(80)
+            PICK
         };
-        d.rect(
-            Rect::new(
-                x,
-                row_at(&world.plan, TAB_ROW) + 18.0,
-                tab_w(tabs) - 2.0,
-                2.0,
-            ),
-            line,
-        )
-        .tag("plan_tab", n as u32);
+        if on {
+            d.round_rect(r, 3.0, PANEL).tag("plan_tab", n as u32);
+            d.rect(Rect::new(x + 2.0, r.bottom() - 2.0, w - 4.0, 2.0), mark)
+                .tag("plan_tab", n as u32);
+        } else {
+            d.rect(
+                Rect::new(x + 2.0, r.bottom() - 1.0, w - 4.0, 1.0),
+                mark.with_alpha(90),
+            )
+            .tag("plan_tab", n as u32);
+        }
+        // The name as far as it fits, after its number.
+        let fits = ((w - 8.0) / 8.0) as usize;
+        let mut text = format!("{} {}", n + 1, name);
+        if text.len() > fits {
+            text = name.clone();
+            text.truncate(fits.max(1));
+        }
+        let color = if on {
+            if plan.row == TAB_ROW { PICK } else { INK }
+        } else {
+            DIM
+        };
+        d.text(vec2(x + 4.0, y), text, color)
+            .tag("plan_tab", n as u32);
     }
-    if plan.row == TAB_ROW {
-        d.text_scaled(vec2(20.0, row_at(&world.plan, TAB_ROW)), ">", 2, pick)
-            .tag("plan_cursor", 0);
-    }
-    draw_map(world, d);
-    draw_foot(world, d);
-    if plan.on_craft() {
-        draw_craft(world, d);
+}
+
+/// The band behind the picked row, and its marker.
+fn cursor(world: &World, i: usize, d: &mut DrawList) {
+    if i != world.plan.row || i == TAB_ROW || i + 1 == world.plan.rows() {
         return;
     }
-    if plan.on_village() {
-        draw_village(world, d);
-        return;
+    let y = row_at(&world.plan, i);
+    d.round_rect(Rect::new(12.0, y - 4.0, 396.0, 15.0), 2.0, PANEL)
+        .tag("plan_cursor", 0);
+    d.text(vec2(14.0, y), ">", PICK).tag("plan_cursor", 0);
+}
+
+/// Words wrapped to lines of at most `width` glyphs.
+pub fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for word in text.split_whitespace() {
+        if !line.is_empty() && line.len() + 1 + word.len() > width {
+            lines.push(std::mem::take(&mut line));
+        }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(word);
     }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
+}
+
+/// A box of words in the left column, under the rows: a heading and the
+/// lines, wrapped.
+fn words_box(heading: &str, text: &[String], top: f32, tag: &'static str, d: &mut DrawList) {
+    let lines: Vec<String> = text.iter().flat_map(|t| wrap(t, 47)).collect();
+    let h = 20.0 + lines.len() as f32 * 11.0;
+    d.round_rect(Rect::new(12.0, top, 396.0, h), 3.0, PANEL.with_alpha(160))
+        .tag(tag, 0);
+    d.text(vec2(20.0, top + 5.0), heading, PICK).tag(tag, 0);
+    for (i, line) in lines.iter().enumerate() {
+        d.text(vec2(20.0, top + 17.0 + i as f32 * 11.0), line.as_str(), INK)
+            .tag(tag, i as u32 + 1);
+    }
+}
+
+/// A squad's tab: who they are, where they stand and their rules, and the
+/// rules again in words.
+fn draw_squad(world: &World, d: &mut DrawList) {
+    let plan = &world.plan;
     let Some(squad) = plan.shown() else { return };
     let crew = world.carry.crews.get(plan.tab).cloned().unwrap_or_default();
     let members = crew.members;
     let traps = traps_in_reach(world, squad.spot, members);
     let seasoned = match crew.veteran {
         0 => "new".to_string(),
-        1 => "1 hunt".to_string(),
-        n => format!("{n} hunts"),
+        1 => "back from 1 hunt".to_string(),
+        n => format!("back from {n} hunts"),
     };
-    let note = if traps.is_empty() {
-        format!("A squad of {members}, its leader {seasoned}. No trap it can spring from here.")
+    let reach = if traps.is_empty() {
+        "No trap in reach.".to_string()
     } else {
-        format!(
-            "A squad of {members}, its leader {seasoned}. It can spring: {}.",
-            traps.join(", ")
-        )
+        format!("Can spring: {}.", traps.join(", "))
     };
-    d.text(vec2(44.0, 84.0), note, dim).tag("plan_reach", 0);
+    let note = format!(
+        "{}'s squad of {members}, leader {seasoned}. {reach}",
+        leader(world, plan.tab)
+    );
+    for (k, line) in wrap(&note, 49).iter().take(2).enumerate() {
+        d.text(vec2(16.0, 50.0 + k as f32 * 10.0), line.as_str(), DIM)
+            .tag("plan_reach", k as u32);
+    }
     let rows = plan.rows();
-    for i in 1..rows {
-        let y = row_at(&world.plan, i);
+    for i in 1..rows - 1 {
+        cursor(world, i, d);
+        let y = row_at(plan, i);
         let on = i == plan.row;
         let label = if i == SPOT_ROW {
             "Stand at".to_string()
@@ -496,84 +617,87 @@ pub fn draw(world: &World, d: &mut DrawList) {
             if then {
                 "  then".to_string()
             } else {
-                format!("{} when", n + 1)
+                format!("{} When", n + 1)
             }
         } else {
             String::new()
         };
-        if on {
-            d.text_scaled(vec2(20.0, y), ">", 2, pick)
-                .tag("plan_cursor", 0);
-        }
-        d.text_scaled(vec2(44.0, y), label, 2, dim)
-            .tag("plan_row", i as u32);
-        let shown = if i + 1 < rows {
-            format!("< {} >", value_text(world, i))
-        } else {
-            start_text(plan).to_string()
-        };
-        d.text_scaled(vec2(VALUE_X, y), shown, 2, if on { pick } else { ink })
-            .tag("plan_value", i as u32);
+        d.text(vec2(28.0, y), label, DIM).tag("plan_row", i as u32);
+        d.text(
+            vec2(VALUE_X, y),
+            shown_value(world, i),
+            if on { PICK } else { INK },
+        )
+        .tag("plan_value", i as u32);
     }
+    let top = row_at(plan, rows - 2) + 20.0;
+    if let Some(note) = crate::intro::plan_note(world) {
+        words_box(
+            "How the first hunt goes",
+            &[note.to_string()],
+            top,
+            "plan_note",
+            d,
+        );
+        return;
+    }
+    let said: Vec<String> = squad
+        .rules
+        .iter()
+        .filter(|r| r.when != When::Never)
+        .enumerate()
+        .map(|(n, r)| format!("{}. {}, {}.", n + 1, r.when.meaning(), r.then.meaning()))
+        .collect();
+    let said = if said.is_empty() {
+        vec!["No rule: they stand where they are put.".to_string()]
+    } else {
+        said
+    };
+    words_box("In words, first rule first", &said, top, "plan_words", d);
 }
 
 /// The crafting tab: the stock, and a row for each recipe.
 fn draw_craft(world: &World, d: &mut DrawList) {
     let plan = &world.plan;
-    let ink = Color::hex(0xe8e0c8);
-    let dim = Color::hex(0x8a8670);
-    let pick = Color::hex(0xf0c850);
     let stock = &world.carry.stock;
-    d.text(
-        vec2(44.0, 84.0),
-        format!("The village has: {}.", stock.text()),
-        dim,
-    )
-    .tag("plan_stock", 0);
+    for (k, line) in wrap(&format!("The village has: {}.", stock.text()), 49)
+        .iter()
+        .take(2)
+        .enumerate()
+    {
+        d.text(vec2(16.0, 50.0 + k as f32 * 10.0), line.as_str(), DIM)
+            .tag("plan_stock", k as u32);
+    }
     for (n, recipe) in world.tuning.stock.recipes.iter().enumerate() {
         let i = n + 1;
-        let y = row_at(&world.plan, i);
+        cursor(world, i, d);
+        let y = row_at(plan, i);
         let on = i == plan.row;
-        if on {
-            d.text_scaled(vec2(20.0, y), ">", 2, pick)
-                .tag("plan_cursor", 0);
-        }
         let have = stock.get(recipe.make);
-        d.text_scaled(
-            vec2(44.0, y),
-            format!("{} {have}", recipe.make.name()),
-            2,
-            dim,
-        )
-        .tag("plan_row", i as u32);
+        d.text(vec2(28.0, y), format!("{} {have}", recipe.make.name()), DIM)
+            .tag("plan_row", i as u32);
         let mut left = *stock;
         let can = left.take(&recipe.needs);
         let color = match (on, can) {
-            (_, false) => dim.with_alpha(140),
-            (true, true) => pick,
-            (false, true) => ink,
+            (_, false) => DIM.with_alpha(140),
+            (true, true) => PICK,
+            (false, true) => INK,
         };
-        d.text_scaled(
+        d.text(
             vec2(VALUE_X, y),
             format!("make: {}", recipe.needs.text()),
-            2,
             color,
         )
         .tag("plan_value", i as u32);
     }
-    let start = plan.rows() - 1;
-    let y = row_at(&world.plan, start);
-    if plan.row == start {
-        d.text_scaled(vec2(20.0, y), ">", 2, pick)
-            .tag("plan_cursor", 0);
-    }
-    d.text_scaled(
-        vec2(VALUE_X, y),
-        start_text(plan),
-        2,
-        if plan.row == start { pick } else { ink },
-    )
-    .tag("plan_value", start as u32);
+    let top = row_at(plan, plan.rows() - 2) + 20.0;
+    words_box(
+        "At the workbench",
+        &["Pick a row and press {a} or right, or click it, to make one. Spears break on hard hides; nets hold a dinosaur still.".to_string()],
+        top,
+        "plan_words",
+        d,
+    );
 }
 
 /// The last row's words.
@@ -583,6 +707,23 @@ fn start_text(plan: &Plan) -> &'static str {
     } else {
         "START THE HUNT"
     }
+}
+
+/// Start: a button at the left column's foot.
+fn draw_start(world: &World, d: &mut DrawList) {
+    let plan = &world.plan;
+    let start = plan.rows() - 1;
+    let on = plan.row == start;
+    let y = row_at(plan, start);
+    let text = format!("Enter: {}", start_text(plan));
+    let w = text.len() as f32 * 8.0 + 16.0;
+    let r = Rect::new(16.0, y - 5.0, w, 18.0);
+    d.round_rect(r, 3.0, if on { PICK.with_alpha(60) } else { PANEL })
+        .tag("plan_start", 0);
+    d.rect_outline(r, if on { PICK } else { DIM.with_alpha(120) })
+        .tag("plan_start", 0);
+    d.text(vec2(24.0, y), text, if on { PICK } else { INK })
+        .tag("plan_value", start as u32);
 }
 
 /// Squad `n`'s leader, as the village keeps them.
@@ -596,56 +737,42 @@ fn leader(world: &World, n: usize) -> String {
         .unwrap_or_default()
 }
 
-/// The village tab: the people and the dead, a row for each upgrade, and
+/// The longhouse's tab: the people and the dead, a row for each upgrade, and
 /// the gear the hunt takes.
 fn draw_village(world: &World, d: &mut DrawList) {
     let plan = &world.plan;
-    let ink = Color::hex(0xe8e0c8);
-    let dim = Color::hex(0x8a8670);
-    let pick = Color::hex(0xf0c850);
     let c = &world.carry;
     let t = &world.tuning;
     let mut line = format!("{} at home, {} fallen", c.population, c.fallen);
     if let Some(last) = c.fallen_leaders.last() {
         line.push_str(&format!(", {last} among them"));
     }
-    d.text(vec2(44.0, 84.0), format!("{line}."), dim)
+    d.text(vec2(16.0, 50.0), format!("{line}."), DIM)
         .tag("plan_people", 0);
-    // Small type when the rows are many (M7's six upgrades), so they do not
-    // run into each other.
-    let scale = if plan.rows() > 9 { 1 } else { 2 };
-    let lift = if scale == 1 { 0.0 } else { 4.0 };
-    let cursor = |d: &mut DrawList, i: usize| {
-        if i == plan.row {
-            d.text_scaled(vec2(20.0, row_at(&world.plan, i)), ">", scale, pick)
-                .tag("plan_cursor", 0);
-        }
-    };
+    d.text(vec2(28.0, 62.0), "Upgrade", DIM).tag("plan_head", 0);
+    d.text(vec2(UP_X, 62.0), "Next level costs", DIM)
+        .tag("plan_head", 1);
     for (n, up) in t.village.upgrades.iter().enumerate() {
         let i = n + 1;
-        cursor(d, i);
+        cursor(world, i, d);
+        let y = row_at(plan, i);
         let level = c.upgrades.get(n).copied().unwrap_or(0);
         let most = up.costs.len() as u32;
-        d.text_scaled(
-            vec2(44.0, row_at(&world.plan, i)),
-            format!("{} {level}/{most}", up.name),
-            scale,
-            dim,
-        )
-        .tag("plan_row", i as u32);
+        d.text(vec2(28.0, y), format!("{} {level}/{most}", up.name), INK)
+            .tag("plan_row", i as u32);
         let (text, can) = match up.costs.get(level as usize) {
             Some(cost) => {
                 let mut left = c.stock;
-                (format!("costs {}", cost.text()), left.take(cost))
+                (cost.text(), left.take(cost))
             }
-            None => ("done".to_string(), false),
+            None => ("all done".to_string(), false),
         };
         let color = match (i == plan.row, can) {
-            (_, false) => dim.with_alpha(140),
-            (true, true) => pick,
-            (false, true) => ink,
+            (_, false) => DIM.with_alpha(160),
+            (true, true) => PICK,
+            (false, true) => INK,
         };
-        d.text(vec2(UP_X, row_at(&world.plan, i) + lift), text, color)
+        d.text(vec2(UP_X, y), text, color)
             .tag("plan_value", i as u32);
     }
     for (i, label) in [
@@ -653,103 +780,119 @@ fn draw_village(world: &World, d: &mut DrawList) {
         (plan.nets_row(), "Take nets"),
         (plan.region_row(), "Set out to"),
     ] {
-        cursor(d, i);
-        d.text_scaled(vec2(44.0, row_at(&world.plan, i)), label, scale, dim)
-            .tag("plan_row", i as u32);
-        let color = if i == plan.row { pick } else { ink };
-        d.text_scaled(
-            vec2(VALUE_X + 40.0, row_at(&world.plan, i)),
-            value_text(world, i),
-            scale,
-            color,
-        )
-        .tag("plan_value", i as u32);
+        cursor(world, i, d);
+        let y = row_at(plan, i);
+        d.text(vec2(28.0, y), label, DIM).tag("plan_row", i as u32);
+        let color = if i == plan.row { PICK } else { INK };
+        d.text(vec2(UP_X, y), value_text(world, i), color)
+            .tag("plan_value", i as u32);
     }
     draw_regions(world, d);
-    let start = plan.rows() - 1;
-    cursor(d, start);
-    d.text_scaled(
-        vec2(VALUE_X + 40.0, row_at(&world.plan, start)),
-        start_text(plan),
-        scale,
-        if plan.row == start { pick } else { ink },
-    )
-    .tag("plan_value", start as u32);
 }
 
-/// The hunt board's objectives: each region, done, open to set out for, or
-/// not reached yet. Its objective shows over the hunt.
+/// The objectives: each region, done, open to set out for, or not reached
+/// yet. Under the map.
 fn draw_regions(world: &World, d: &mut DrawList) {
-    let ink = Color::hex(0xe8e0c8);
-    let dim = Color::hex(0x8a8670);
     let c = &world.carry;
-    d.text(vec2(476.0, 84.0), "Objectives", ink)
+    let top = MAP_AT.y + 135.0 * MAP_SCALE + 26.0;
+    d.text(vec2(RIGHT_X, top), "Objectives", PICK)
         .tag("plan_regions", 0);
     for (r, region) in world.tuning.regions.iter().enumerate() {
         let (state, color) = if c.done(r) {
-            ("done", dim)
+            ("done", DIM)
         } else if c.found(r) {
-            ("open", ink)
+            (region.objective.as_str(), INK)
         } else {
-            ("unseen", dim)
+            ("not reached", DIM)
         };
-        let y = 98.0 + r as f32 * 12.0;
-        d.text(vec2(476.0, y), format!("{}: {state}", region.name), color)
+        let y = top + 12.0 + r as f32 * 11.0;
+        let mut text = format!("{}: {state}", region.name);
+        text.truncate(27);
+        d.text(vec2(RIGHT_X, y), text, color)
             .tag("plan_region", r as u32);
     }
 }
 
-/// Under the rows: the tally, what the hunt takes, and the keys.
-fn draw_foot(world: &World, d: &mut DrawList) {
-    let dim = Color::hex(0x8a8670);
+/// Under the map: what the hunt takes and how the raptor stands, then the
+/// hunt's keys.
+fn draw_side(world: &World, d: &mut DrawList) {
     let c = &world.carry;
-    let mut tally = format!("Hunts {}  won {}  lost {}", c.hunts, c.won, c.lost);
+    let mut lines = Vec::new();
+    let (spears, nets) = crate::village::taken(c, &world.tuning);
+    lines.push(format!(
+        "The hunt takes {spears} of {} spears, {nets} of {} nets.",
+        c.stock.spears, c.stock.nets
+    ));
     let here = c.here();
     if let Some(h) = here.raptor_health {
-        tally.push_str(&format!(
-            ". Its raptor lives: {h} health, {} spears in it",
+        lines.push(format!(
+            "Its raptor lives: {h} health, {} spears in it.",
             here.raptor_spears
         ));
     }
-    d.text(vec2(40.0, 252.0), tally, dim).tag("plan_tally", 0);
-    let (spears, nets) = crate::village::taken(c, &world.tuning);
-    let takes = format!(
-        "The hunt takes {spears} of {} spears, {nets} of {} nets.",
-        c.stock.spears, c.stock.nets
-    );
-    d.text(vec2(40.0, 264.0), takes, dim).tag("plan_takes", 0);
-    if let Some(note) = crate::intro::plan_note(world) {
-        for (i, line) in note.iter().enumerate() {
-            d.text(
-                vec2(40.0, 282.0 + i as f32 * 12.0),
-                *line,
-                Color::hex(0xe8e0c8),
-            )
-            .tag("plan_note", i as u32);
-        }
-        return;
+    let top = MAP_AT.y + 135.0 * MAP_SCALE + 8.0;
+    let mut y = top;
+    for (k, line) in lines.iter().flat_map(|l| wrap(l, 27)).enumerate() {
+        d.text(vec2(RIGHT_X, y), line, DIM)
+            .tag("plan_takes", k as u32);
+        y += 10.0;
     }
-    let help = [
-        "Up/down pick a row, left/right change it,",
-        "Digits pick a tab, Shift+up/down move a rule,",
-        "click a value or a spot on the map. Enter: go.",
-        "Hunt: WASD, Space sprint, X dodge, Shift horn,",
-        "click thrust/throw, 1 or middle click: net.",
+    let keys = [
+        "On the hunt",
+        "WASD or arrows: walk",
+        "Space or {a}: run",
+        "{b}: dodge",
+        "Shift: blow the horn",
+        "Click: stab",
+        "Right click: throw a spear",
+        "1 or middle click: net",
     ];
-    for (i, line) in help.iter().enumerate() {
-        d.text(vec2(40.0, 282.0 + i as f32 * 12.0), *line, dim)
-            .tag("plan_help", i as u32);
+    let top = 252.0;
+    for (k, line) in keys.iter().enumerate() {
+        let color = if k == 0 { PICK } else { DIM };
+        d.text(vec2(RIGHT_X, top + k as f32 * 11.0), *line, color)
+            .tag("plan_help", k as u32);
     }
 }
 
+/// The keys of this screen, on the bottom line.
+fn draw_keys(world: &World, d: &mut DrawList) {
+    let plan = &world.plan;
+    let mut hints = vec![
+        Hint::key("Up/Down", "pick"),
+        Hint::key("Left/Right", "change"),
+    ];
+    const DIGITS: [&str; 9] = ["1", "1-2", "1-3", "1-4", "1-5", "1-6", "1-7", "1-8", "1-9"];
+    let tabs = plan.tabs().clamp(1, 9);
+    if tabs > 1 {
+        hints.push(Hint::key(DIGITS[tabs - 1], "tabs"));
+    }
+    if plan.rule_of(plan.row).is_some() {
+        hints.push(Hint::key("Shift+Up/Down", "move rule"));
+    }
+    hints.push(Hint::key(
+        "{start}",
+        if plan.back { "back" } else { "start the hunt" },
+    ));
+    let bar = crate::intro::BAR;
+    let hints = bar.fit(hints);
+    bar.draw(&hints, d);
+}
+
 /// The valley small: rock, the pasture, the traps and every spot, each
-/// squad's own in its color and the one shown ringed.
+/// squad's own in its color and the one shown ringed. On the squads' tabs,
+/// what goes with it under it; on the longhouse's, the objectives.
 fn draw_map(world: &World, d: &mut DrawList) {
     let v = &world.tuning.valley;
     let k = MAP_SCALE / crate::YARD;
     let small = |r: Rect| Rect::new(MAP_AT.x + r.x * k, MAP_AT.y + r.y * k, r.w * k, r.h * k);
-    d.rect(small(v.bounds()), Color::hex(0x3d5a2e))
-        .tag("plan_map", 0);
+    let frame = small(v.bounds());
+    d.rect(
+        Rect::new(frame.x - 2.0, frame.y - 2.0, frame.w + 4.0, frame.h + 4.0),
+        PANEL,
+    )
+    .tag("plan_map", 0);
+    d.rect(frame, Color::hex(0x3d5a2e)).tag("plan_map", 0);
     d.circle(
         on_map(v.pasture),
         v.pasture_radius * MAP_SCALE,
@@ -773,8 +916,13 @@ fn draw_map(world: &World, d: &mut DrawList) {
         d.rect_outline(small(rect_of(t.zone)), Color::hex(0xe0a040))
             .tag("plan_trap", i as u32);
     }
+    // The way in, and the raptor's den.
+    let start = on_map(v.start);
+    d.circle(start, 2.5, INK).tag("plan_start_mark", 0);
+    d.text(start + vec2(4.0, -3.0), "you", INK)
+        .tag("plan_start_mark", 0);
     for (i, spot) in world.tuning.squads.spots.iter().enumerate() {
-        d.circle(on_map(spot.at), 2.0, Color::hex(0x8a8670))
+        d.circle(on_map(spot.at), 2.0, DIM)
             .tag("plan_spot", i as u32);
     }
     for (n, squad) in world
@@ -788,13 +936,16 @@ fn draw_map(world: &World, d: &mut DrawList) {
             continue;
         };
         let at = on_map(spot.at) + vec2((n as f32 - 1.0) * 3.0, 0.0);
-        d.circle(at, 2.5, squad_color(n))
+        d.circle(at, 3.0, squad_color(n))
             .tag("plan_squad", n as u32);
         if n == world.plan.tab {
-            d.stroke(&ring(at, 5.0), 1.0, Color::hex(0xf0c850))
+            d.stroke(&ring(at, 6.0), 1.0, PICK)
                 .closed()
                 .tag("plan_squad", n as u32);
         }
+    }
+    if !world.plan.on_village() {
+        draw_side(world, d);
     }
 }
 
