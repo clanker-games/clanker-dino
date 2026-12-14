@@ -145,6 +145,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
             world.quarry().name().to_uppercase()
         )),
         Phase::Rout => Some("YOU ARE DOWN. THE SQUADS RUN.".to_string()),
+        Phase::Over if world.results.is_some() => {
+            crate::results::draw(world, d);
+            None
+        }
         Phase::Over => Some(if world.quarry_down() {
             "HUNT WON. Enter: go home.".to_string()
         } else {

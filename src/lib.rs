@@ -21,6 +21,7 @@ pub mod noise;
 pub mod plan;
 pub mod player;
 pub mod regions;
+pub mod results;
 pub mod scenarios;
 pub mod scenery;
 pub mod squads;
@@ -448,6 +449,12 @@ pub struct World {
     /// Dust, flashes and the view's shake (feel.rs), for the eye only.
     #[serde(default)]
     pub feel: feel::Feel,
+    /// What the hunt has done so far, and its results once it is over
+    /// (results.rs).
+    #[serde(default)]
+    pub tally: results::Tally,
+    #[serde(default)]
+    pub results: Option<results::Results>,
 }
 
 impl World {
@@ -495,6 +502,8 @@ impl World {
             spears_total: 0,
             prev_input: Input::NONE,
             feel: feel::Feel::default(),
+            tally: results::Tally::default(),
+            results: None,
             tuning,
         };
         scenarios::setup(&mut world, start);
@@ -789,6 +798,9 @@ impl World {
                 .filter(|n| n.caught.is_none_or(|id| dead.contains(&id)))
                 .count() as u32;
         }
+        if matches!(ending, Ending::Won | Ending::Lost) {
+            self.results = Some(results::of(self, won, &home));
+        }
         self.carry.stock.add(&home);
         if won {
             self.carry.won += 1;
@@ -946,6 +958,7 @@ impl Game for World {
                 feel::step(&mut self.feel, self.tick);
                 self.step_hunt(input, &pressed, events);
                 feel::react(self, &events[first..]);
+                results::note(self, &events[first..]);
                 self.step_ending(events);
             }
         }
