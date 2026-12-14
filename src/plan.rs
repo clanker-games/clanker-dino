@@ -261,7 +261,7 @@ fn tab_step(tabs: usize) -> f32 {
     (392.0 / tabs.max(1) as f32).min(100.0).floor()
 }
 fn tab_w(tabs: usize) -> f32 {
-    tab_step(tabs) - 4.0
+    tab_step(tabs) - 2.0
 }
 /// Where a row's value starts, after its label.
 const VALUE_X: f32 = 120.0;
@@ -523,6 +523,13 @@ fn draw_tabs(world: &World, d: &mut DrawList) {
     names.push("Home".to_string());
     names.truncate(tabs);
     let y = row_at(plan, TAB_ROW);
+    // Numbers before the names when every one fits with its number, else
+    // the names alone, so the tabs read alike.
+    let fits = ((tab_w(tabs) - 5.0) / 8.0) as usize;
+    let numbered = names
+        .iter()
+        .enumerate()
+        .all(|(n, name)| format!("{} {}", n + 1, name).len() <= fits);
     for (n, name) in names.iter().enumerate() {
         let on = n == plan.tab;
         let x = tab_x(tabs, n);
@@ -545,18 +552,18 @@ fn draw_tabs(world: &World, d: &mut DrawList) {
             .tag("plan_tab", n as u32);
         }
         // The name as far as it fits, after its number.
-        let fits = ((w - 8.0) / 8.0) as usize;
-        let mut text = format!("{} {}", n + 1, name);
-        if text.len() > fits {
-            text = name.clone();
-            text.truncate(fits.max(1));
-        }
+        let mut text = if numbered {
+            format!("{} {}", n + 1, name)
+        } else {
+            name.clone()
+        };
+        text.truncate(fits.max(1));
         let color = if on {
             if plan.row == TAB_ROW { PICK } else { INK }
         } else {
             DIM
         };
-        d.text(vec2(x + 4.0, y), text, color)
+        d.text(vec2(x + 3.0, y), text, color)
             .tag("plan_tab", n as u32);
     }
 }
@@ -613,20 +620,18 @@ fn draw_squad(world: &World, d: &mut DrawList) {
     let crew = world.carry.crews.get(plan.tab).cloned().unwrap_or_default();
     let members = crew.members;
     let traps = traps_in_reach(world, squad.spot, members);
+    let name = leader(world, plan.tab);
     let seasoned = match crew.veteran {
-        0 => "new".to_string(),
-        1 => "back from 1 hunt".to_string(),
-        n => format!("back from {n} hunts"),
+        0 => format!("{name}'s first hunt leading it"),
+        1 => format!("{name} has led 1 hunt"),
+        n => format!("{name} has led {n} hunts"),
     };
     let reach = if traps.is_empty() {
         "No trap in reach.".to_string()
     } else {
         format!("Can spring: {}.", traps.join(", "))
     };
-    let note = format!(
-        "{}'s squad of {members}, leader {seasoned}. {reach}",
-        leader(world, plan.tab)
-    );
+    let note = format!("{name}'s squad of {members}, {seasoned}. {reach}");
     for (k, line) in wrap(&note, 49).iter().take(2).enumerate() {
         d.text(vec2(16.0, 50.0 + k as f32 * 10.0), line.as_str(), DIM)
             .tag("plan_reach", k as u32);

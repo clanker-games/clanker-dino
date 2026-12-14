@@ -300,3 +300,44 @@ fn six_squads_hunt_the_basin_and_every_step_checks() {
     }
     assert!(world.tick >= 60 * 10, "it ran");
 }
+
+/// With six squads the tabs are narrow: each name shows whole, and either
+/// every tab has its number or none does.
+#[test]
+fn six_squads_tabs_show_every_name_whole() {
+    let tuning = Tuning::default();
+    let mut carry = Carry::new(&tuning);
+    let camp = upgrade_named(&tuning, Effect::Squads);
+    carry.upgrades[camp] = 3;
+    carry.population = 12;
+    let mut world = World::begin(1, tuning.clone(), carry, None, "village");
+    village::fill(&mut world.carry, &tuning);
+    world.phase = Phase::Plan;
+    let mut d = DrawList::new();
+    world.draw(&mut d);
+    let texts: Vec<String> = d
+        .tagged("plan_tab")
+        .filter_map(|c| match &c.op {
+            Op::Text { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(texts.len(), world.plan.tabs());
+    let mut names: Vec<String> = world
+        .squads
+        .iter()
+        .map(|s| s.leader.clone())
+        .chain(world.tuning.squads.roster.iter().map(|r| r.leader.clone()))
+        .collect();
+    names.truncate(world.plan.fielded);
+    names.extend(["Craft".to_string(), "Home".to_string()]);
+    let numbered = texts[0].starts_with('1');
+    for (n, (text, name)) in texts.iter().zip(&names).enumerate() {
+        let want = if numbered {
+            format!("{} {name}", n + 1)
+        } else {
+            name.clone()
+        };
+        assert_eq!(text, &want);
+    }
+}
