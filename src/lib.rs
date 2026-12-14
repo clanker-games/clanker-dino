@@ -11,6 +11,7 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+pub mod birds;
 pub mod camera;
 pub mod dinos;
 pub mod feel;
@@ -459,6 +460,9 @@ pub struct World {
     /// The hunt is paused (pause.rs).
     #[serde(default)]
     pub paused: bool,
+    /// Flocks in the grass (birds.rs), for the eye.
+    #[serde(default)]
+    pub birds: birds::Birds,
 }
 
 impl World {
@@ -509,9 +513,11 @@ impl World {
             tally: results::Tally::default(),
             results: None,
             paused: false,
+            birds: birds::Birds::default(),
             tuning,
         };
         scenarios::setup(&mut world, start);
+        birds::spawn(&mut world, seed);
         world.count_spears();
         camera::snap(&mut world);
         world
@@ -625,6 +631,7 @@ impl World {
         stock::gather(self, events);
         nets::step(self, events);
         self.step_baits(events);
+        birds::step(self);
         camera::follow(self, input);
     }
 
@@ -1003,6 +1010,7 @@ impl Game for World {
                 .tag("bait", i as u32);
         }
         noise::draw(&self.noises, &self.tuning.noise, d);
+        birds::draw_down(self, d);
         player::draw_spears(&self.spears, d);
         // Southern dinosaurs over northern ones, as the view leans.
         let mut order: Vec<&dinos::Dino> = self.dinos.iter().collect();
@@ -1023,6 +1031,7 @@ impl Game for World {
         }
         squads::draw(self, d);
         player::draw(self, d);
+        birds::draw_up(self, d);
         intro::draw_hunt_marker(self, d);
         d.camera(Vec2::ZERO);
         hud::draw(self, d);
