@@ -37,6 +37,14 @@ pub struct Plan {
     /// have tabs and go on the hunt.
     #[serde(default)]
     pub fielded: usize,
+    /// The tabs after the squads' that are open: Craft, then Home. Fewer while
+    /// a new player learns (src/intro.rs).
+    #[serde(default = "two")]
+    pub open: usize,
+}
+
+fn two() -> usize {
+    2
 }
 
 /// The row of the squad tabs.
@@ -72,6 +80,7 @@ impl Plan {
             ups: all.village.upgrades.len(),
             back: false,
             fielded: all.squads.fielded.min(all.squads.roster.len()),
+            open: 2,
         }
     }
 
@@ -84,16 +93,16 @@ impl Plan {
 
     /// The crafting tab is shown.
     pub fn on_craft(&self) -> bool {
-        self.tab == self.fielded
+        self.tab == self.fielded && self.open >= 1
     }
 
     /// The village tab is shown.
     pub fn on_village(&self) -> bool {
-        self.tab == self.fielded + 1
+        self.tab == self.fielded + 1 && self.open >= 2
     }
 
     pub fn tabs(&self) -> usize {
-        self.fielded + 2
+        self.fielded + self.open
     }
 
     /// The upgrade on a row of the village tab.
@@ -418,6 +427,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let tab_scale = if tabs <= 5 { 2 } else { 1 };
     names.push("Craft".to_string());
     names.push("Home".to_string());
+    names.truncate(tabs);
     for (n, name) in names.iter().enumerate() {
         let on = n == plan.tab;
         let x = tab_x(tabs, n);
@@ -708,6 +718,17 @@ fn draw_foot(world: &World, d: &mut DrawList) {
         c.stock.spears, c.stock.nets
     );
     d.text(vec2(40.0, 264.0), takes, dim).tag("plan_takes", 0);
+    if let Some(note) = crate::intro::plan_note(world) {
+        for (i, line) in note.iter().enumerate() {
+            d.text(
+                vec2(40.0, 282.0 + i as f32 * 12.0),
+                *line,
+                Color::hex(0xe8e0c8),
+            )
+            .tag("plan_note", i as u32);
+        }
+        return;
+    }
     let help = [
         "Up/down pick a row, left/right change it,",
         "Digits pick a tab, Shift+up/down move a rule,",

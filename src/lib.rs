@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 pub mod camera;
 pub mod dinos;
 pub mod hud;
+pub mod intro;
 pub mod nets;
 pub mod noise;
 pub mod plan;
@@ -92,6 +93,9 @@ pub struct Tuning {
     /// The world's regions (M5); the first is the valley of the tables above.
     #[serde(default)]
     pub regions: Vec<regions::RegionTuning>,
+    /// The easy start (M8, src/intro.rs).
+    #[serde(default)]
+    pub intro: intro::IntroTuning,
 }
 
 impl Default for Tuning {
@@ -185,6 +189,16 @@ pub struct Carry {
     pub upgrades: Vec<u32>,
     #[serde(default)]
     pub loadout: village::Loadout,
+    /// A new game that opens small and teaches (src/intro.rs). Off in a save
+    /// from before it, which keeps everything open.
+    #[serde(default)]
+    pub intro: bool,
+    /// The lessons' progress (A150).
+    #[serde(default)]
+    pub lessons: Lessons,
+    /// What the player has opened in the village, as `intro::SEEN_` bits.
+    #[serde(default)]
+    pub seen: u32,
 }
 
 impl Carry {
@@ -216,6 +230,15 @@ impl Carry {
                 nets: tuning.stock.carry_nets,
             },
             ..Carry::default()
+        }
+    }
+
+    /// The start of a new game as a player has it: everything of
+    /// [`Carry::new`], opened a little at a time with lessons.
+    pub fn new_game(tuning: &Tuning) -> Carry {
+        Carry {
+            intro: true,
+            ..Carry::new(tuning)
         }
     }
 
@@ -288,6 +311,8 @@ pub enum Event {
     StationOpened {
         station: u32,
     },
+    /// `0` in the village: the lessons skipped, everything open.
+    LessonsSkipped,
     /// A region's objective is done: its raptor is dead.
     ObjectiveDone {
         region: u32,
@@ -434,6 +459,7 @@ impl World {
         tuning.enter(carry.region);
         let mut plan = plan.unwrap_or_else(|| Plan::new(&tuning));
         plan.fielded = village::fielded(&carry, &tuning);
+        plan.open = intro::extra_tabs(&carry);
         if plan.tab >= plan.tabs() {
             plan.tab = 0;
         }
@@ -475,7 +501,8 @@ impl World {
     /// plan's squads and what the last hunt left in the raptor.
     pub fn start_hunt(&mut self, events: &mut Vec<Event>) {
         let seed = u64::from(self.rng.u32()) | (u64::from(self.rng.u32()) << 32);
-        let carry = self.carry.clone();
+        let mut carry = self.carry.clone();
+        intro::new_hunt(&mut carry);
         let plan = self.plan.clone();
         let tuning = self.tuning.clone();
         let prev = self.prev_input;
@@ -860,7 +887,7 @@ impl Game for World {
 
     fn new(seed: u64, tuning: Tuning) -> Self {
         let start = tuning.start.clone();
-        let carry = Carry::new(&tuning);
+        let carry = Carry::new_game(&tuning);
         World::begin(seed, tuning, carry, None, &start)
     }
 
@@ -870,8 +897,13 @@ impl Game for World {
         self.phase_time += 1;
         self.noises.begin_step(&self.tuning.noise);
         match self.phase {
+            Phase::Village if self.carry.intro && pressed.digit(0) => {
+                intro::skip(self);
+                events.push(Event::LessonsSkipped);
+            }
             Phase::Village => match village::step(self, input, &pressed) {
                 village::Step::Open(n) => {
+                    intro::opened(self, self.tuning.village.stations[n].kind);
                     self.plan.tab = village::tab_of(self, n);
                     self.plan.row = plan::TAB_ROW;
                     self.plan.back = true;
@@ -900,6 +932,7 @@ impl Game for World {
                 self.step_ending(events);
             }
         }
+        intro::step(self);
         self.prev_input = *input;
     }
 
@@ -913,6 +946,7 @@ impl Game for World {
             village::draw(self, d);
             player::draw(self, d);
             village::draw_hud(self, d);
+            intro::draw_village(self, d);
             return;
         }
         d.camera(self.camera);
@@ -944,6 +978,7 @@ impl Game for World {
         }
         squads::draw(self, d);
         player::draw(self, d);
+        intro::draw_hunt_marker(self, d);
         d.camera(Vec2::ZERO);
         hud::draw(self, d);
     }
@@ -958,6 +993,7 @@ impl Game for World {
                 | Event::CameHome { .. }
                 | Event::Upgraded { .. }
                 | Event::RegionReached { .. }
+                | Event::LessonsSkipped
         )
     }
 
@@ -1039,6 +1075,7 @@ impl Game for World {
                 "the player is down without being out of health, or up without any".to_string(),
             );
         }
+        self.carry.lessons.check(intro::LESSONS)?;
         let spears = self.spears_in_hunt();
         if spears + self.spears_broken != self.spears_total {
             return Err(format!(

@@ -105,7 +105,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.text(at, text, ink).tag("squad_status", squad.id);
     }
     let r = world.carry.region;
-    if let Some(region) = world.tuning.regions.get(r) {
+    let taught = crate::intro::draw_hunt(world, d);
+    if let Some(region) = world.tuning.regions.get(r).filter(|_| !taught) {
         let line = if world.carry.done(r) {
             format!("{}: objective done", region.name)
         } else {

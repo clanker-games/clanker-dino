@@ -362,6 +362,12 @@ costs = [
     { wood = 8, stone = 4, rope = 2 },
 ]
 
+# A new game's easy start (src/intro.rs): the big "horn now" cue of the
+# guided first hunt shows while the raptor is this many yards short of the
+# boulders' zone, or in its west half.
+[intro]
+horn_lead = 8.0
+
 [hunt]
 # Duckbills in the herd.
 herd = 5

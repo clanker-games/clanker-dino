@@ -11,7 +11,12 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- A new game starts small: one squad and one trap, and the workbench, the longhouse and more squads open as you hunt and win. Press 0 in the village to open everything at once.
+
 ## Interface
+
+- A guided first hunt: a line at the bottom says what to do next and a yellow arrow points the way, and a big cue says when to blow the horn and when to dodge.
+- The village's top line is shorter, and a shut station says when it opens.
 
 ## Fixes
 

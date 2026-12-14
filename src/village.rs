@@ -132,8 +132,9 @@ pub fn bonus(carry: &Carry, tuning: &Tuning, effect: Effect) -> u32 {
 
 /// The squads the village fields now: the first this many of the roster.
 pub fn fielded(carry: &Carry, tuning: &Tuning) -> usize {
-    (tuning.squads.fielded + bonus(carry, tuning, Effect::Squads) as usize)
-        .min(tuning.squads.roster.len())
+    let all = (tuning.squads.fielded + bonus(carry, tuning, Effect::Squads) as usize)
+        .min(tuning.squads.roster.len());
+    crate::intro::squad_cap(carry).map_or(all, |cap| all.min(cap))
 }
 
 /// What the village gathered while the hunt was out: a team's `gather` for
@@ -340,6 +341,7 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input) -> Step {
     }
     if (pressed.start || pressed.a)
         && let Some(n) = station_at(world)
+        && crate::intro::station_open(&world.carry, world.tuning.village.stations[n].kind).is_ok()
     {
         return Step::Open(n);
     }
@@ -409,8 +411,15 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let here = station_at(world);
     for (i, s) in t.stations.iter().enumerate() {
         let r = rect_of(s.area);
-        mat(d, r, here == Some(i), i as u32);
-        d.text(vec2(r.x, r.y - 10.0), s.name.clone(), ink)
+        let open = crate::intro::station_open(&world.carry, s.kind).is_ok();
+        mat(d, r, here == Some(i) && open, i as u32);
+        if !open {
+            // Shut for now: the mat in shadow, its name dim.
+            d.round_rect(r, 2.0, Color::hex(0x101810).with_alpha(140))
+                .tag("station_shut", i as u32);
+        }
+        let color = if open { ink } else { Color::hex(0x8a8670) };
+        d.text(vec2(r.x, r.y - 10.0), s.name.clone(), color)
             .tag("station_name", i as u32);
     }
     // The gate: two carved posts where the trail leaves, a beam hung with
@@ -691,29 +700,30 @@ pub fn draw_hud(world: &World, d: &mut DrawList) {
         Color::hex(0x101810).with_alpha(150),
     )
     .tag("hud", 0);
+    // The squads the village fields, each with its people and its most.
     let crews: Vec<String> = c
         .crews
         .iter()
         .enumerate()
+        .take(world.plan.fielded)
         .map(|(n, k)| format!("{} {}/{}", k.leader, k.members, size(c, &world.tuning, n)))
         .collect();
-    d.text(
-        vec2(6.0, 4.0),
-        format!(
-            "The village: {} at home, {} fallen. Squads: {}.",
-            c.population,
-            c.fallen,
-            crews.join(", ")
-        ),
-        ink,
-    )
-    .tag("village_line", 0);
+    let mut line = format!("{} at home", c.population);
+    if c.fallen > 0 {
+        line.push_str(&format!(", {} fallen", c.fallen));
+    }
+    line.push_str(&format!(". Squads: {}", crews.join(", ")));
+    d.text(vec2(6.0, 4.0), line, ink).tag("village_line", 0);
     let help = match station_at(world) {
-        Some(n) => format!(
-            "Enter or Space: the {}.",
-            world.tuning.village.stations[n].name.to_lowercase()
-        ),
-        None => "Walk to a mat and press Enter. The gate east leads out to hunt.".to_string(),
+        Some(n) => {
+            let s = &world.tuning.village.stations[n];
+            match crate::intro::station_open(c, s.kind) {
+                Ok(()) => format!("{{start}}: the {}.", s.name.to_lowercase()),
+                Err(when) => format!("The {} opens {when}.", s.name.to_lowercase()),
+            }
+        }
+        None if c.lessons.now(crate::intro::VILLAGE).is_some() => String::new(),
+        None => "Walk to a mat and press {start}. The east gate leads out to hunt.".to_string(),
     };
     d.text(vec2(6.0, 15.0), help, dim).tag("village_help", 0);
 }
