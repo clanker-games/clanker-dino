@@ -1,6 +1,6 @@
 # Clanker Dino
 
-A top-down dinosaur hunting game with primitive gear on Clanker Engine, a 2D engine in Rust made for AI agents: everything is code or plain data, and every frame can be run, read, drawn and checked headless. The player is the fully manual bait-runner and horn-blower, and squads of villagers act on short ordered lists of condition and action rules. `docs/design.md` is the design and its milestones, M1 onward: build them in order. `docs/plan.md` is where the work stands and the defaults the agent chose for open questions: read it before any code.
+A top-down dinosaur hunting game with primitive gear on Clanker Engine, a 2D engine in Rust made for AI agents: everything is code or plain data, and every frame can be run, read, drawn and checked headless. The player is the fully manual bait-runner and horn-blower, and squads of villagers act on short ordered lists of condition and action rules. `docs/design.md` is the design and its milestones, M1 onward: build them in order. `docs/plan.md` is where the work stands and the defaults the agent chose for open questions: read it before any code. `docs/try-this.md` is a short list for a person playing after the UX pass.
 
 ## Tools
 
