@@ -201,6 +201,7 @@ pub fn pick(world: &mut World, by: i32) {
     let r = list[(at + by).rem_euclid(n) as usize];
     world.carry.region = r;
     world.tuning.enter(r);
+    world.carry.seen |= crate::intro::SEEN_SET_OUT;
 }
 
 /// The open trail on, drawn like the trail home, with where it goes.

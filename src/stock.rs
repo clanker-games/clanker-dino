@@ -229,6 +229,7 @@ pub fn craft(world: &mut World, n: usize, events: &mut Vec<Event>) -> bool {
         return false;
     }
     *world.carry.stock.get_mut(recipe.make) += 1;
+    world.carry.seen |= crate::intro::SEEN_CRAFT;
     events.push(Event::Crafted { item: recipe.make });
     true
 }

@@ -913,6 +913,9 @@ fn draw_keys(world: &World, d: &mut DrawList) {
     let bar = crate::intro::BAR;
     let hints = bar.fit(hints);
     bar.draw(&hints, d);
+    if let Some(line) = crate::intro::plan_line(world) {
+        crate::intro::PLAN_BAR.draw(&line, d);
+    }
 }
 
 /// The valley small: rock, the pasture, the traps and every spot, each

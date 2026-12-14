@@ -24,6 +24,10 @@ pub const SEEN_HOUSE: u32 = 4;
 /// The hunt board opened with two squads fielded, and with three.
 pub const SEEN_TWO: u32 = 8;
 pub const SEEN_THREE: u32 = 16;
+/// Something was made at the workbench's Craft tab.
+pub const SEEN_CRAFT: u32 = 32;
+/// The longhouse's "Set out to" was changed.
+pub const SEEN_SET_OUT: u32 = 64;
 
 fn intro(w: &World) -> bool {
     w.carry.intro
@@ -158,16 +162,25 @@ pub const FIRST_HUNT: Lesson<World> = Lesson::new(
     ],
 );
 
-/// Home after the first hunt: spears break, the workbench makes more.
+/// Home after the first hunt: spears break, the workbench makes more. The
+/// second step is done on the plan screen's Craft tab, which shows it.
 const AFTER_HUNT: Lesson<World> = Lesson::new(
     "after_hunt",
     |w| intro(w) && w.carry.hunts > 0 && in_village(w),
-    &[Step::new(
-        "first_bench",
-        "The workbench is open: walk there to make spears and nets",
-        |w| seen(w, SEEN_BENCH),
-    )
-    .marker(|w| around(w, StationKind::Bench))],
+    &[
+        Step::new(
+            "first_bench",
+            "The workbench is open: walk there to make spears and nets",
+            |w| seen(w, SEEN_BENCH),
+        )
+        .marker(|w| around(w, StationKind::Bench)),
+        Step::new(
+            "first_craft",
+            "Craft tab: pick Spear and press {a} to make one",
+            |w| seen(w, SEEN_CRAFT),
+        )
+        .marker(|w| around(w, StationKind::Bench)),
+    ],
 );
 
 /// Home after the first win: a second squad and the longhouse.
@@ -202,11 +215,106 @@ const AFTER_TWO: Lesson<World> = Lesson::new(
     .marker(|w| around(w, StationKind::Board))],
 );
 
+/// Home with new ground found: the longhouse sets out for it, or back. Done
+/// on the plan screen's Home tab, which shows it.
+const NEW_GROUND: Lesson<World> = Lesson::new(
+    "new_ground",
+    |w| intro(w) && w.carry.regions.iter().filter(|r| r.found).count() > 1 && in_village(w),
+    &[Step::new(
+        "set_out",
+        "New ground: the longhouse's Set out to picks it",
+        |w| seen(w, SEEN_SET_OUT),
+    )
+    .marker(|w| around(w, StationKind::Longhouse))],
+);
+
+/// The first trap of `kind` in the region hunted, by its index.
+fn trap_of(w: &World, kind: crate::traps::Kind) -> Option<usize> {
+    w.tuning.traps.iter().position(|t| t.kind == kind)
+}
+
+fn sprung(w: &World, kind: crate::traps::Kind) -> bool {
+    trap_of(w, kind)
+        .and_then(|i| w.traps.get(i))
+        .is_some_and(|t| t.stage != crate::traps::Stage::Ready)
+}
+
+fn trap_zone(w: &World, kind: crate::traps::Kind) -> Option<Marker> {
+    trap_of(w, kind).map(|i| Marker::Around(rect_of(w.tuning.traps[i].zone)))
+}
+
+/// A hunt with the deadfall after the first win: Teska's three lever it.
+const LOG_TRAP: Lesson<World> = Lesson::new(
+    "log_trap",
+    |w| {
+        intro(w)
+            && w.carry.won > 0
+            && w.phase == Phase::Hunt
+            && trap_of(w, crate::traps::Kind::Log).is_some()
+    },
+    &[Step::new(
+        "trap_log",
+        "Teska's three drop the log when it's near. Lead it under",
+        |w| sprung(w, crate::traps::Kind::Log) || w.quarry_down(),
+    )
+    .marker(|w| trap_zone(w, crate::traps::Kind::Log))],
+);
+
+/// A hunt with a covered pit: no squad springs it, a big dinosaur falls in.
+const PIT_TRAP: Lesson<World> = Lesson::new(
+    "pit_trap",
+    |w| {
+        intro(w)
+            && w.carry.won > 0
+            && w.phase == Phase::Hunt
+            && trap_of(w, crate::traps::Kind::Pit).is_some()
+    },
+    &[Step::new(
+        "trap_pit",
+        "Lead a big one over the covered pit: it falls in",
+        |w| sprung(w, crate::traps::Kind::Pit) || w.quarry_down(),
+    )
+    .marker(|w| trap_zone(w, crate::traps::Kind::Pit))],
+);
+
 /// Every lesson, in the order they are shown.
-pub const LESSONS: &[Lesson<World>] = &[FIRST_STEPS, FIRST_HUNT, AFTER_HUNT, AFTER_WIN, AFTER_TWO];
+pub const LESSONS: &[Lesson<World>] = &[
+    FIRST_STEPS,
+    FIRST_HUNT,
+    AFTER_HUNT,
+    AFTER_WIN,
+    AFTER_TWO,
+    NEW_GROUND,
+    LOG_TRAP,
+    PIT_TRAP,
+];
 /// The lessons the village shows, and the hunt.
-pub const VILLAGE: &[Lesson<World>] = &[FIRST_STEPS, AFTER_HUNT, AFTER_WIN, AFTER_TWO];
-pub const HUNT: &[Lesson<World>] = &[FIRST_HUNT];
+pub const VILLAGE: &[Lesson<World>] = &[FIRST_STEPS, AFTER_HUNT, AFTER_WIN, AFTER_TWO, NEW_GROUND];
+pub const HUNT: &[Lesson<World>] = &[FIRST_HUNT, LOG_TRAP, PIT_TRAP];
+/// The village's steps done on the plan screen, which shows them over its
+/// own keys.
+pub const PLAN_STEPS: &[&str] = &["first_craft", "set_out"];
+
+/// The plan screen's lesson line, while a step done there is shown.
+pub fn plan_line(world: &World) -> Option<Vec<Hint>> {
+    let now = world.carry.lessons.now(VILLAGE)?;
+    if !PLAN_STEPS.contains(&now.step.name) {
+        return None;
+    }
+    world
+        .carry
+        .lessons
+        .line(VILLAGE)
+        .map(|line| PLAN_BAR.fit(line))
+}
+
+/// The bar the plan screen shows a lesson on: just over its keys, under the
+/// left column, clear of the right column's list of keys.
+pub const PLAN_BAR: HintBar = HintBar {
+    text_at: Vec2 { x: 6.0, y: 334.0 },
+    band_color: Color::hex(0x2a2410),
+    ..HintBar::new(Rect::new(0.0, 330.0, 404.0, 15.0))
+};
 
 /// The squads the village may field while the player learns: one until the
 /// first win, two until the second, then no limit.

@@ -55,6 +55,15 @@ fn the_lessons_are_well_formed_and_every_line_fits_its_bar() {
         for step in lesson.steps {
             // With the village's skip after it, as the village shows it.
             let line = vec![step.hint(), Hint::key("0", "skip")];
+            if intro::PLAN_STEPS.contains(&step.name) {
+                let alone = vec![step.hint()];
+                let bar = intro::PLAN_BAR;
+                assert!(
+                    bar.width_of(&alone) <= bar.max_glyphs,
+                    "{} on the plan screen",
+                    step.name
+                );
+            }
             assert!(
                 BAR.width_of(&line) <= BAR.max_glyphs,
                 "{}: {}",
@@ -241,6 +250,26 @@ fn after_the_first_hunt_the_workbench_opens_and_the_lesson_comes_again() {
     press(&mut world, ENTER);
     assert_eq!(world.phase, Phase::Plan);
     assert!(world.plan.on_craft());
+    // Back out without making anything: the lesson asks for a spear.
+    press(&mut world, ENTER);
+    common::step(&mut world, Input::NONE);
+    assert_eq!(village_shown(&world), Some("first_craft"));
+    // The plan screen shows it over its keys, and a spear made ends it.
+    press(&mut world, ENTER);
+    assert!(world.plan.on_craft());
+    assert!(intro::plan_line(&world).is_some());
+    let spears = world.carry.stock.spears;
+    press(&mut world, Input::NONE);
+    world.plan.row = 1;
+    press(
+        &mut world,
+        Input {
+            a: true,
+            ..Input::NONE
+        },
+    );
+    assert_eq!(world.carry.stock.spears, spears + 1, "a spear made");
+    assert!(intro::plan_line(&world).is_none());
     press(&mut world, ENTER);
     common::step(&mut world, Input::NONE);
     assert_eq!(village_shown(&world), None);
@@ -264,7 +293,7 @@ fn wins_bring_a_second_squad_and_the_longhouse_then_a_third() {
     assert_eq!(world.plan.fielded, 2);
     assert_eq!(world.plan.tabs(), 4);
     assert_eq!(village_shown(&world), Some("first_bench"));
-    world.carry.seen |= intro::SEEN_BENCH;
+    world.carry.seen |= intro::SEEN_BENCH | intro::SEEN_CRAFT;
     common::step(&mut world, Input::NONE);
     assert_eq!(village_shown(&world), Some("second_squad"));
     walk_to(&mut world, StationKind::Board);
@@ -332,6 +361,90 @@ fn a_save_from_before_the_lessons_keeps_everything_open() {
     assert!(intro::village_line(&world).is_none());
 }
 
+/// A new game's carry with `wins`, the first `found` regions reached and
+/// every lesson before the later ones taken.
+fn later(wins: u32, found: usize) -> Carry {
+    let tuning = Tuning::default();
+    let mut carry = Carry::new_game(&tuning);
+    carry.hunts = wins;
+    carry.won = wins;
+    for n in 0..found {
+        carry.region_mut(n).found = true;
+    }
+    for n in 0..found.saturating_sub(1) {
+        carry.region_mut(n).done = true;
+    }
+    carry.seen = intro::SEEN_BOARD
+        | intro::SEEN_BENCH
+        | intro::SEEN_CRAFT
+        | intro::SEEN_HOUSE
+        | intro::SEEN_TWO
+        | intro::SEEN_THREE;
+    carry
+}
+
+#[test]
+fn new_ground_is_taught_on_the_longhouse_home_tab() {
+    let mut carry = later(1, 1);
+    carry.region = 0;
+    let mut world = World::begin(4, Tuning::default(), carry, None, "village");
+    common::step(&mut world, Input::NONE);
+    assert_eq!(village_shown(&world), None, "one region found: nothing");
+    world.carry.region_mut(1).found = true;
+    common::step(&mut world, Input::NONE);
+    assert_eq!(village_shown(&world), Some("set_out"));
+    walk_to(&mut world, StationKind::Longhouse);
+    press(&mut world, ENTER);
+    assert!(world.plan.on_village());
+    assert!(intro::plan_line(&world).is_some(), "the Home tab shows it");
+    world.plan.row = world.plan.region_row();
+    press(
+        &mut world,
+        Input {
+            right: true,
+            ..Input::NONE
+        },
+    );
+    assert_eq!(world.carry.region, 1, "set out for the new ground");
+    assert!(intro::plan_line(&world).is_none());
+    press(&mut world, ENTER);
+    common::step(&mut world, Input::NONE);
+    assert_eq!(village_shown(&world), None);
+}
+
+#[test]
+fn the_deadfall_is_taught_once_a_hunt_after_the_first_win_has_it() {
+    let carry = later(1, 1);
+    let mut world = World::begin(5, Tuning::default(), carry, None, "hunt");
+    common::step(&mut world, Input::NONE);
+    assert_eq!(shown(&world, HUNT), Some("trap_log"));
+    assert!(intro::hunt_line(&world).is_some());
+    // Sprung, it is done and does not come back.
+    let (i, _) = common::trap(&world, "deadfall");
+    world.traps[i].stage = dino::traps::Stage::Heaving { left: 5, squad: 1 };
+    common::step(&mut world, Input::NONE);
+    assert_eq!(shown(&world, HUNT), None);
+    assert!(world.carry.lessons.finished(&LESSONS[6]));
+    // Before a win, the first hunt's lesson is shown instead.
+    let mut first = World::begin(5, Tuning::default(), later(0, 1), None, "hunt");
+    common::step(&mut first, Input::NONE);
+    assert_eq!(shown(&first, HUNT), Some("hunt_find"));
+}
+
+#[test]
+fn the_pit_is_taught_on_ground_that_has_one() {
+    let mut carry = later(1, 2);
+    carry.region = 1;
+    carry.lessons.skip("log_trap");
+    let mut world = World::begin(6, Tuning::default(), carry, None, "hunt");
+    common::step(&mut world, Input::NONE);
+    assert_eq!(shown(&world, HUNT), Some("trap_pit"));
+    let (i, _) = common::trap(&world, "pit");
+    world.traps[i].stage = dino::traps::Stage::Heaving { left: 5, squad: 0 };
+    common::step(&mut world, Input::NONE);
+    assert_eq!(shown(&world, HUNT), None);
+}
+
 /// Pictures of the easy start for a person to look at, written to
 /// `out/ux/after/`. Ignored by `cargo test`; run with
 /// `cargo test --test intro -- --ignored`.
@@ -379,4 +492,55 @@ fn shots() {
     press(&mut world, ENTER);
     common::hold(&mut world, Input::NONE, 20);
     shot(&world, "home");
+}
+
+/// Pictures of the later lessons, written to `out/ux/after/`. Ignored by
+/// `cargo test`; run with `cargo test --test intro -- --ignored later_shots`.
+#[test]
+#[ignore]
+fn later_shots() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("out/ux/after");
+    std::fs::create_dir_all(&dir).expect("out/ux/after");
+    let shot = |world: &World, name: &str| {
+        render(world, Overlay::Off)
+            .to_image()
+            .write_png(dir.join(format!("{name}.png")), 2)
+            .expect("a png");
+    };
+    // The Craft tab after the first hunt.
+    let mut carry = later(0, 1);
+    carry.hunts = 1;
+    carry.seen &= !intro::SEEN_CRAFT;
+    let mut world = World::begin(4, Tuning::default(), carry, None, "village");
+    common::hold(&mut world, Input::NONE, 20);
+    shot(&world, "lesson_craft_village");
+    walk_to(&mut world, StationKind::Bench);
+    press(&mut world, ENTER);
+    common::hold(&mut world, Input::NONE, 5);
+    shot(&world, "lesson_craft");
+    // The Home tab with new ground found.
+    let mut carry = later(1, 2);
+    carry.region = 0;
+    let mut world = World::begin(4, Tuning::default(), carry, None, "village");
+    common::step(&mut world, Input::NONE);
+    walk_to(&mut world, StationKind::Longhouse);
+    press(&mut world, ENTER);
+    world.plan.row = world.plan.region_row();
+    common::hold(&mut world, Input::NONE, 5);
+    shot(&world, "lesson_set_out");
+    // The deadfall, with the player near it.
+    let mut world = World::begin(5, Tuning::default(), later(1, 1), None, "hunt");
+    let (_, log) = common::trap(&world, "deadfall");
+    world.player.pos = dino::pt(log.at) + vec2(yd(14.0), yd(10.0));
+    common::hold(&mut world, Input::NONE, 30);
+    shot(&world, "lesson_log");
+    // The pit on Fern flats.
+    let mut carry = later(1, 2);
+    carry.region = 1;
+    carry.lessons.skip("log_trap");
+    let mut world = World::begin(6, Tuning::default(), carry, None, "hunt");
+    let (_, pit) = common::trap(&world, "pit");
+    world.player.pos = dino::rect_of(pit.zone).center() + vec2(yd(16.0), yd(6.0));
+    common::hold(&mut world, Input::NONE, 30);
+    shot(&world, "lesson_pit");
 }
