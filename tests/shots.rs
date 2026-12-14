@@ -327,6 +327,7 @@ fn dinos() {
         (Species::Clubtail, 2),
         (Species::Longneck, 3),
         (Species::Tyrant, 3),
+        (Species::Snapper, 2),
     ] {
         let mut carry = dino::Carry::new(&tuning);
         carry.region = region;

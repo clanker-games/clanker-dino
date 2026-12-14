@@ -36,16 +36,20 @@ pub enum Species {
     Longneck,
     /// The biggest predator, slow to turn, that bites (M7).
     Tyrant,
+    /// A small predator that hunts in pairs and goes for villagers before
+    /// the player.
+    Snapper,
 }
 
 impl Species {
-    pub const ALL: [Species; 6] = [
+    pub const ALL: [Species; 7] = [
         Species::Duckbill,
         Species::Raptor,
         Species::Hornface,
         Species::Clubtail,
         Species::Longneck,
         Species::Tyrant,
+        Species::Snapper,
     ];
 
     pub fn name(self) -> &'static str {
@@ -56,6 +60,7 @@ impl Species {
             Species::Clubtail => "clubtail",
             Species::Longneck => "longneck",
             Species::Tyrant => "tyrant",
+            Species::Snapper => "snapper",
         }
     }
 
@@ -125,6 +130,7 @@ pub struct SpeciesTable {
     pub clubtail: SpeciesTuning,
     pub longneck: SpeciesTuning,
     pub tyrant: SpeciesTuning,
+    pub snapper: SpeciesTuning,
 }
 
 impl SpeciesTable {
@@ -136,6 +142,7 @@ impl SpeciesTable {
             Species::Clubtail => &self.clubtail,
             Species::Longneck => &self.longneck,
             Species::Tyrant => &self.tyrant,
+            Species::Snapper => &self.snapper,
         }
     }
 }
@@ -862,6 +869,7 @@ pub fn art(species: Species) -> (&'static str, &'static str, Vec2) {
         Species::Clubtail => ("dino_clubtail", "shadow_clubtail", vec2(9.0, 3.0)),
         Species::Longneck => ("dino_longneck", "shadow_longneck", vec2(25.0, 12.0)),
         Species::Tyrant => ("dino_tyrant", "shadow_tyrant", vec2(11.0, 9.0)),
+        Species::Snapper => ("dino_snapper", "shadow_snapper", vec2(5.0, 4.0)),
     }
 }
 

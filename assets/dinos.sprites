@@ -52,6 +52,14 @@ sprite shadow_tyrant
 png dinos.png 0 562 54 58 64
 origin 26 29
 
+sprite dino_snapper
+png dinos.png 0 620 18 19 128
+origin 9 10
+
+sprite shadow_snapper
+png dinos.png 0 639 18 19 64
+origin 9 10
+
 # Stars that circle over a stunned dinosaur.
 sprite daze
 origin 6 3

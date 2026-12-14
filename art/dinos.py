@@ -115,6 +115,8 @@ MATS = {
     "bill": ("ijlnoE", None),
     "raptor": ("iuvwn", "stripes"),
     "raptor_head": ("iuvwn", None),
+    "snapper": ("jlnoE", "stripes"),
+    "snapper_head": ("jlnoE", None),
     "claw": ("ijnoE", None),
     "horn": ("lnoEE", None),
     "hornface": ("ijlmn", "dapple"),
@@ -223,6 +225,31 @@ def raptor(pose):
         sh.append(Cap((2.4, side * 1.1, 5.4 + low), (3.8, side * 1.6, 4.0 + low), 0.45, 0.35, "raptor"))
         sh.append(Cap((3.8, side * 1.6, 4.0 + low), (4.6, side * 1.5, 4.6 + low), 0.3, 0.25, "claw", True))
     sh += legs_biped(-0.6, 1.3, 5.2 + low, 1.5, 4.4, pose, 0.85, 0.45, knee_fwd=1.0, foot_len=1.6, mat="raptor")
+    return scale(sh, s), 1.0 * s
+
+
+def snapper(pose):
+    """A small raptor kin that hunts in pairs: long tail, low head, a crest."""
+    s = 0.62
+    low = {"crouch": -1.4, "slump": -1.6}.get(pose, 0.0) + bob(pose, 4)
+    head_dw = {"crouch": -1.0, "slump": -2.4}.get(pose, 0.0)
+    tail = tail_sway(
+        [(-11.5, 0, 5.0, 0.3), (-8.0, 0, 5.2, 0.6), (-4.5, 0, 5.6, 1.1)], pose, -1.0, 1.6
+    )
+    pts = tail + [(-1.0, 0, 5.8 + low, 1.7), (2.0, 0, 5.9 + low, 1.5), (3.6, 0, 6.8 + low + head_dw * 0.5, 0.8)]
+    head = (5.2, 0, 7.0 + low + head_dw)
+    sh = [Cap(p[:3], q[:3], p[3], q[3], "snapper") for p, q in zip(pts, pts[1:])]
+    sh += [
+        Cap(pts[-1][:3], head, 0.8, 1.1, "snapper_head"),
+        Cap(head, (8.0, 0, head[2] - 0.6), 1.0, 0.45, "snapper_head"),
+        Cap((4.4, 0, head[2] + 1.0), (6.6, 0, head[2] + 0.9), 0.35, 0.25, "crest", True),
+        Ell((5.7, -0.8, head[2] + 0.5), (0.3, 0.3, 0.3), "eye", True),
+        Ell((5.7, 0.8, head[2] + 0.5), (0.3, 0.3, 0.3), "eye", True),
+    ]
+    for side in (-1, 1):
+        sh.append(Cap((2.2, side * 1.0, 5.1 + low), (3.4, side * 1.4, 3.9 + low), 0.4, 0.3, "snapper"))
+        sh.append(Cap((3.4, side * 1.4, 3.9 + low), (4.2, side * 1.3, 4.4 + low), 0.28, 0.22, "claw", True))
+    sh += legs_biped(-0.6, 1.2, 5.0 + low, 1.4, 4.2, pose, 0.8, 0.42, knee_fwd=1.0, foot_len=1.5, mat="snapper")
     return scale(sh, s), 1.0 * s
 
 
@@ -377,6 +404,7 @@ SPECIES = {
     "clubtail": clubtail,
     "longneck": longneck,
     "tyrant": tyrant,
+    "snapper": snapper,
 }
 
 
@@ -505,7 +533,7 @@ def pattern(kind, pl, height):
 
 
 def render(species, pose, angle, box):
-    bright_eye = species in ("raptor", "tyrant")
+    bright_eye = species in ("raptor", "tyrant", "snapper")
     """One frame: the keys of the dinosaur over `box` = (x0, y0, w, h) in
     pixels round its position, '.' where it is not."""
     body = posed(species, pose)

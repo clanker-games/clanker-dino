@@ -11,6 +11,7 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Snappers: a pair of small, quick meat-eaters hunts on Ash ridge, and they go for your squads before they go for you.
 - The first ravine bends south at its far end instead of running dead straight.
 - A squad running home no longer gets caught on a corner of rock.
 - A new game starts small: one squad and one trap, and the workbench, the longhouse and more squads open as you hunt and win. Press 0 in the village to open everything at once.

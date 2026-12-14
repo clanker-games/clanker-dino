@@ -459,6 +459,35 @@ prefer_player = 0.4
 meat = 0
 smell = 45.0
 
+# A small predator that hunts in pairs on Ash ridge. It goes for a villager
+# before the player whenever one is within twice the player's distance, so a
+# squad on its rim may have to fight.
+[species.snapper]
+predator = true
+health = 2
+length = 2.6
+width = 0.8
+aware = 20.0
+react = 12.0
+attack = 4.0
+hearing = 1.2
+move = 3.0
+chase = 9.5
+flee = 12.0
+flee_time = 3.0
+turn = 6.0
+alert_time = 0.5
+telegraph = 0.45
+lunge_speed = 20.0
+lunge_time = 0.3
+recover = 0.9
+harm = 1
+give_up = 5.0
+flee_below = 0.5
+prefer_player = 2.0
+meat = 1
+smell = 30.0
+
 # M6: two grazers that do not run. `defends`: inside `react` it turns on what
 # is there with its own move, and grazes again when nothing is. `armor`: harm
 # a spear loses on it unless it is stunned or recovering. A move with no
@@ -686,7 +715,10 @@ objective = "kill the clubtail"
 quarry = "clubtail"
 hardy = 2.0
 herd = 4
-groups = [{ species = "clubtail", count = 1, at = [56.0, 100.0], radius = 16.0 }]
+groups = [
+    { species = "clubtail", count = 1, at = [56.0, 100.0], radius = 16.0 },
+    { species = "snapper", count = 2, at = [170.0, 110.0], radius = 14.0 },
+]
 spots = [
     { name = "Canyon rim", at = [100.0, 32.0] },
     { name = "Slot top", at = [212.0, 62.0] },

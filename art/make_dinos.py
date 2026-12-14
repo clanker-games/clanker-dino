@@ -23,7 +23,7 @@ import palette as P
 from pixel import Canvas, sprite_text
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets")
-ORDER = ["duckbill", "raptor", "hornface", "clubtail", "longneck", "tyrant"]
+ORDER = ["duckbill", "raptor", "hornface", "clubtail", "longneck", "tyrant", "snapper"]
 
 
 def rgba(key):
