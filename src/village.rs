@@ -523,6 +523,19 @@ fn campfire(d: &mut DrawList, at: Vec2, tick: u32) {
     d.sprite("campfire", at)
         .frame((tick / 8) % 3)
         .tag("fire", 0);
+    // Smoke: puffs that rise, drift and thin out, each on its own beat.
+    const PUFFS: u32 = 7;
+    const RISE: u32 = 150;
+    for k in 0..PUFFS {
+        let age = (tick + k * RISE / PUFFS) % RISE;
+        let t = age as f32 / RISE as f32;
+        let sway = engine::trig::sin(t * 5.0 + k as f32 * 1.7) * 3.0 * t;
+        let pos = at + vec2(sway + t * 14.0, -6.0 - t * 46.0);
+        let r = 2.0 + t * 6.0;
+        let alpha = (70.0 * (1.0 - t) * (t * 6.0).min(1.0)) as u8;
+        d.circle(pos, r, Color::hex(0xd8d4cc).with_alpha(alpha))
+            .tag("smoke", k);
+    }
 }
 
 /// A station's mat: woven reeds, brighter while the player stands on it.

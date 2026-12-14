@@ -189,8 +189,17 @@ pub fn react(world: &mut World, events: &[Event]) {
                 }
             }
             Event::PlayerHurt { .. } => feel.shake(1, 0.25),
+            Event::PlayerDodged => {
+                let p = &world.player;
+                feel.burst(KICK, p.pos - p.dodge_way * 3.0 + vec2(0.0, 2.0), tick);
+            }
             _ => {}
         }
+    }
+    // A hunter running kicks up a little dust at the heels.
+    if tick.is_multiple_of(6) && world.player.sprinting {
+        let p = &world.player;
+        feel.burst(KICK, p.pos + vec2(0.0, 2.0) - p.facing() * 3.0, tick);
     }
     // A charge or a lunge kicks up dust behind it.
     if tick.is_multiple_of(5) {

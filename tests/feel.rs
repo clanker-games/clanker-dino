@@ -132,3 +132,21 @@ fn feel_shots() {
             .expect("a png");
     }
 }
+
+#[test]
+fn running_and_dodging_kick_up_dust_but_walking_does_not() {
+    let mut world = common::world("hunt");
+    world.dinos.clear();
+    let walk = Input {
+        right: true,
+        ..Input::NONE
+    };
+    common::hold(&mut world, walk, 30);
+    assert!(world.feel.bursts.is_empty(), "a walk is quiet");
+    common::hold(&mut world, Input { a: true, ..walk }, 30);
+    assert!(!world.feel.bursts.is_empty(), "a run kicks dust");
+    let mut world = common::world("hunt");
+    world.dinos.clear();
+    common::step(&mut world, Input { b: true, ..walk });
+    assert_eq!(world.feel.bursts.len(), 1, "a dodge kicks dust");
+}
