@@ -427,9 +427,11 @@ pub fn cue(world: &World) -> Option<&'static str> {
     None
 }
 
-/// A swing all round (the clubtail's tail) is not dodged on the spot: while
-/// its region's objective is still ahead, a swing set up at the player, with
-/// the player in its reach, says to run.
+/// The big dinosaurs' moves, while the region's objective is still ahead: a
+/// swing all round (the clubtail's tail) is not dodged on the spot, so it says
+/// to run; a charge (hornface, tyrant) says to dodge. Only a move set up at
+/// the player with the player in its reach; the raptor's and the snappers'
+/// small lunges are taught on the first hunt and not cued again.
 pub fn swing_cue(world: &World) -> Option<&'static str> {
     if world.carry.done(world.carry.region) {
         return None;
@@ -438,13 +440,21 @@ pub fn swing_cue(world: &World) -> Option<&'static str> {
     let d = world.dinos.iter().find(|d| {
         let row = world.row(d.species);
         d.alive()
-            && row.lunge_speed <= 0.0
-            && row.harm > 0
+            && row.harm >= 2
             && d.state == State::Telegraph
             && d.target == Some(Target::Player)
-            && d.pos.distance(me) < yd(row.attack + 2.0)
+            && d.pos.distance(me)
+                < if row.lunge_speed <= 0.0 {
+                    yd(row.attack + 2.0)
+                } else {
+                    // A charge comes from further off: as far as it runs.
+                    yd(row.attack + row.lunge_speed * row.lunge_time)
+                }
     })?;
-    Some(if d.species == crate::dinos::Species::Clubtail {
+    let row = world.row(d.species);
+    Some(if row.lunge_speed > 0.0 {
+        "{b}: DODGE ITS CHARGE!"
+    } else if d.species == crate::dinos::Species::Clubtail {
         "RUN CLEAR OF ITS TAIL!"
     } else {
         "RUN OUT OF ITS REACH!"
