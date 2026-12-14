@@ -25,6 +25,11 @@ fn shots() {
     let mut world = common::world("hunt");
     common::hold(&mut world, Input::NONE, 60);
     shot(&world, "hunt");
+    // The ravine's bend, east of the boulders.
+    let mut world = common::world("hunt");
+    world.player.pos = dino::pt([176.0, 70.0]);
+    common::hold(&mut world, Input::NONE, 30);
+    shot(&world, "bend");
     let mut world = common::world("ravine");
     world.tuning.show_rings = true;
     let mut horned = false;

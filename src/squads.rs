@@ -279,6 +279,12 @@ pub struct Member {
     /// Whether it moved this step.
     #[serde(default)]
     pub moving: bool,
+    /// Steps left of a way round a corner of rock it was caught on, and the
+    /// turn from its way it takes for them, in radians.
+    #[serde(default)]
+    pub detour: u32,
+    #[serde(default)]
+    pub detour_turn: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -304,6 +310,9 @@ pub struct Squad {
 /// A member's radius, in pixels.
 pub const RADIUS: f32 = 3.0;
 
+/// Steps a member caught on rock keeps to the side it turned to.
+const DETOUR: u32 = 30;
+
 impl Squad {
     pub fn new(
         id: u32,
@@ -324,6 +333,8 @@ impl Squad {
                 face: 0.0,
                 walked: 0.0,
                 moving: false,
+                detour: 0,
+                detour_turn: 0.0,
             })
             .collect();
         Squad {
@@ -570,7 +581,36 @@ fn step_squad(world: &mut World, i: usize, events: &mut Vec<Event>) {
         let before = m.pos;
         if to.length() > 1.0 {
             let step = to.normalized() * yd(speed).min(to.length() / DT) * DT;
-            m.pos = valley::move_body(&valley, m.pos, step, RADIUS);
+            let mut next = valley::move_body(&valley, m.pos, step, RADIUS);
+            let turned = |turn: f32| Vec2::from_angle(step.angle() + turn) * step.length();
+            if m.detour > 0 {
+                // On its way round: keep to the side it chose for a while.
+                m.detour -= 1;
+                next = valley::move_body(&valley, m.pos, turned(m.detour_turn), RADIUS);
+            } else if to.length() - (goal + offset(slot as u32) - next).length()
+                < step.length() * 0.2
+            {
+                // Caught on a corner of the worn rock, getting no nearer:
+                // take the nearest way to one side that is open, for half a
+                // second, to get round.
+                // A side counts as open if a body could keep walking it.
+                let open = |turn: f32| {
+                    let mut p = m.pos;
+                    for _ in 0..DETOUR / 2 {
+                        p = valley::move_body(&valley, p, turned(turn), RADIUS);
+                    }
+                    p.distance(m.pos) > step.length() * (DETOUR / 4) as f32
+                };
+                if let Some(turn) = [0.8f32, -0.8, 1.4, -1.4, 2.0, -2.0]
+                    .into_iter()
+                    .find(|t| open(*t))
+                {
+                    next = valley::move_body(&valley, m.pos, turned(turn), RADIUS);
+                    m.detour = DETOUR;
+                    m.detour_turn = turn;
+                }
+            }
+            m.pos = next;
             m.face = step.angle();
         }
         let moved = m.pos.distance(before);

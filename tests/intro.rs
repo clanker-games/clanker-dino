@@ -197,7 +197,7 @@ fn the_horn_cue_shows_only_while_the_raptor_comes_up_on_the_rocks() {
     common::set_out(&mut world);
     let zone = intro::boulders(&world).unwrap();
     // The lesson at the horn: the player in the ravine, the raptor behind.
-    world.player.pos = pt([180.0, 66.0]);
+    world.player.pos = pt([172.0, 66.0]);
     common::step(&mut world, Input::NONE);
     let id = world.raptor().unwrap().id;
     let d = world.dinos.iter_mut().find(|d| d.id == id).unwrap();

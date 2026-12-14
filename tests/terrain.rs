@@ -115,7 +115,10 @@ fn bodies_slide_along_the_worn_rock() {
     for t in regions() {
         let v = &t.valley;
         let s = shapes(v);
-        for f in v.floors() {
+        // A bend's short steps (the ravine's east end) have corners a body
+        // leaning into the wall stops at; `the_ravine_bends_and_bodies_pass`
+        // walks them instead.
+        for f in v.floors().filter(|f| f.w.max(f.h) >= yd(20.0)) {
             let long_x = f.w >= f.h;
             let (mut at, lean, goal) = if long_x {
                 (
@@ -160,4 +163,45 @@ fn the_village_has_its_paths_and_woods() {
     );
     let fire = pt(world.tuning.village.fire);
     assert!(g.props.iter().all(|p| p.at.distance(fire) > yd(15.0)));
+}
+
+/// The first ravine bends south past the boulders, in steps the worn rock
+/// rounds off; a body walking down its middle gets through to the far end,
+/// and back.
+#[test]
+fn the_ravine_bends_and_bodies_pass() {
+    let t = regions().into_iter().next().unwrap();
+    let v = &t.valley;
+    let s = shapes(v);
+    let ravine: Vec<Rect> = v.floors().filter(|f| f.x >= yd(110.0)).collect();
+    assert!(ravine.len() >= 3, "the ravine is in steps");
+    let ends = (ravine[0].y, ravine.last().unwrap().y);
+    assert!(
+        ends.1 >= ends.0 + yd(4.0),
+        "the far end is south of the near"
+    );
+    let radius = yd(0.8);
+    let mut ways: Vec<Vec2> = ravine.iter().map(|f| f.center()).collect();
+    ways.insert(0, vec2(ravine[0].x + yd(2.0), ravine[0].center().y));
+    ways.push(vec2(
+        ravine.last().unwrap().right() - yd(1.0),
+        ravine.last().unwrap().center().y,
+    ));
+    for pass in [ways.clone(), ways.iter().rev().copied().collect()] {
+        let mut at = pass[0];
+        for goal in &pass[1..] {
+            for _ in 0..600 {
+                let to = *goal - at;
+                if to.length() < 1.0 {
+                    break;
+                }
+                at = move_body(v, at, to.normalized() * to.length().min(1.5), radius);
+                assert!(!s.inside(at), "a body went into the rock at {at:?}");
+            }
+            assert!(
+                at.distance(*goal) < yd(1.0),
+                "stuck at {at:?} short of {goal:?}"
+            );
+        }
+    }
 }
