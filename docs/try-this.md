@@ -38,8 +38,9 @@ whole games (`cargo test --release --test campaign -- --ignored --nocapture`).
   `tuning.toml` under `[species.tyrant]` (telegraph 0.8 s, recover 1.6 s).
 - **The clubtail's tail swing is the wall to watch.** A bot that dodges a
   little late and sometimes not at all lost every ridge hunt until it learned
-  to run out of the swing's reach rather than dodge on the spot. Lose to it
-  twice and the results panel says so. If it still feels unfair, its
+  to run out of the swing's reach rather than dodge on the spot. Now the
+  screen says so when one is coming at you, and so does the results panel
+  after two hits. If it still feels unfair, its
   `attack` ring (5 yd) or `telegraph` (0.7 s) is the place to look.
 - **Big dinosaurs now stir** a little sooner when speared while stunned
   (`stir` in tuning). Without it the bot found the hornface could be killed

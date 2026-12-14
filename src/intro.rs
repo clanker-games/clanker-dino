@@ -403,10 +403,13 @@ pub fn hunt_line(world: &World) -> Option<Vec<Hint>> {
 /// What the player should do this instant, while the first hunt teaches:
 /// dodge a lunge coming, or blow the horn now. Big, in the middle.
 pub fn cue(world: &World) -> Option<&'static str> {
-    let now = world.carry.lessons.now(HUNT)?;
     if world.phase != Phase::Hunt {
         return None;
     }
+    if let Some(cue) = swing_cue(world) {
+        return Some(cue);
+    }
+    let now = world.carry.lessons.now(HUNT)?;
     let r = world.raptor().filter(|r| r.alive())?;
     if r.state == State::Telegraph && r.target == Some(Target::Player) {
         return Some("{b}: DODGE!");
@@ -422,6 +425,30 @@ pub fn cue(world: &World) -> Option<&'static str> {
         }
     }
     None
+}
+
+/// A swing all round (the clubtail's tail) is not dodged on the spot: while
+/// its region's objective is still ahead, a swing set up at the player, with
+/// the player in its reach, says to run.
+pub fn swing_cue(world: &World) -> Option<&'static str> {
+    if world.carry.done(world.carry.region) {
+        return None;
+    }
+    let me = world.player.pos;
+    let d = world.dinos.iter().find(|d| {
+        let row = world.row(d.species);
+        d.alive()
+            && row.lunge_speed <= 0.0
+            && row.harm > 0
+            && d.state == State::Telegraph
+            && d.target == Some(Target::Player)
+            && d.pos.distance(me) < yd(row.attack + 2.0)
+    })?;
+    Some(if d.species == crate::dinos::Species::Clubtail {
+        "RUN CLEAR OF ITS TAIL!"
+    } else {
+        "RUN OUT OF ITS REACH!"
+    })
 }
 
 /// The marker of the lesson shown, in the village: its pixels are the

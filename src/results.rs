@@ -161,7 +161,11 @@ fn tip(world: &World, r: &Results) -> String {
     } else if world.tally.hits >= 2 && row.lunge_speed <= 0.0 {
         // A swing all round is not dodged on the spot; the player who keeps
         // eating it needs this before anything about traps.
-        format!("When the {quarry} sets its feet, run clear of its tail")
+        if r.quarry.0 == Species::Clubtail {
+            format!("When the {quarry} sets its feet, run clear of its tail")
+        } else {
+            format!("When the {quarry} sets its feet, run out of its reach")
+        }
     } else if row.armor > 0 && world.tally.glanced >= 2 {
         format!("Spears glance off the {quarry}: stun it with a net or a trap first")
     } else if world.tally.traps.is_empty() && !world.traps.is_empty() {
