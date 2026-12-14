@@ -828,7 +828,46 @@ fn draw_village(world: &World, d: &mut DrawList) {
         d.text(vec2(UP_X, y), value_text(world, i), color)
             .tag("plan_value", i as u32);
     }
+    if let Some((heading, said)) = village_words(world) {
+        let top = row_at(plan, plan.hunt_row()) + 14.0;
+        words_box(&heading, &said, top, "plan_village_words", d);
+    }
     draw_regions(world, d);
+}
+
+/// What the picked row on the longhouse's tab does, in words: its heading
+/// and lines.
+pub fn village_words(world: &World) -> Option<(String, Vec<String>)> {
+    let plan = &world.plan;
+    let c = &world.carry;
+    if let Some(n) = plan.upgrade_of(plan.row) {
+        let up = world.tuning.village.upgrades.get(n)?;
+        let level = c.upgrades.get(n).copied().unwrap_or(0) as usize;
+        let then = match up.costs.get(level) {
+            None => "Built as far as it goes.".to_string(),
+            Some(cost) => {
+                let mut left = c.stock;
+                if left.take(cost) {
+                    "{a} or right builds the next level.".to_string()
+                } else {
+                    format!("Needs {} more.", c.stock.short_of(cost).text())
+                }
+            }
+        };
+        return Some((up.name.clone(), vec![up.effect.meaning(up.by), then]));
+    }
+    let said = if plan.row == plan.spears_row() {
+        "How many of the village's spears go out with you. Spears break on hard hides."
+    } else if plan.row == plan.nets_row() {
+        "Nets hold a dinosaur still for a moment. Make them at the workbench."
+    } else if plan.row == plan.region_row() {
+        "Where the next hunt goes. Finish a region's objective to open the trail to the next."
+    } else if plan.row == plan.hunt_row() {
+        "Once a region's objective is done, pick which of its dinosaurs to hunt."
+    } else {
+        return None;
+    };
+    Some(("In words".to_string(), vec![said.to_string()]))
 }
 
 /// The objectives: each region, done, open to set out for, or not reached

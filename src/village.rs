@@ -55,6 +55,33 @@ pub enum Effect {
     Gather,
 }
 
+impl Effect {
+    /// What a level of it does, in words, for `by`.
+    pub fn meaning(self, by: u32) -> String {
+        let s = |one: &str, many: &str| {
+            if by == 1 {
+                one.to_string()
+            } else {
+                many.to_string()
+            }
+        };
+        match self {
+            Effect::Members => format!("Every squad takes {by} more {}.", s("hunter", "hunters")),
+            Effect::Slots => format!("Every squad gets {by} more {}.", s("rule", "rules")),
+            Effect::Rack => format!("A hunt can carry {by} more {}.", s("spear", "spears")),
+            Effect::Growth => format!(
+                "{by} more {} the village after each hunt.",
+                s("person joins", "people join")
+            ),
+            Effect::Squads => format!("The hunt board fields {by} more {}.", s("squad", "squads")),
+            Effect::Gather => format!(
+                "{by} more {} materials while the hunt is out.",
+                s("team gathers", "teams gather")
+            ),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Upgrade {

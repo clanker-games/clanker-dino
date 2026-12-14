@@ -304,3 +304,60 @@ fn a_save_keeps_the_crews_the_upgrades_and_the_people() {
     assert_eq!(loaded.phase, Phase::Village);
     assert_eq!(loaded.player.pos, pt(loaded.tuning.village.start));
 }
+
+/// The longhouse says what the picked row does and, for an upgrade, what it
+/// still needs.
+#[test]
+fn the_longhouse_says_what_each_row_does() {
+    let tuning = dino::Tuning::default();
+    let mut carry = dino::Carry::new(&tuning);
+    carry.intro = false;
+    carry.stock = dino::stock::Stock {
+        wood: 1,
+        stone: 1,
+        ..Default::default()
+    };
+    let mut world = World::begin(1, tuning, carry, None, "village");
+    world.phase = dino::Phase::Plan;
+    world.plan.tab = world.plan.tabs() - 1;
+    assert!(world.plan.on_village());
+    world.plan.row = 1;
+    let (heading, said) = dino::plan::village_words(&world).expect("words");
+    let up = &world.tuning.village.upgrades[0];
+    assert_eq!(heading, up.name);
+    assert_eq!(said[0], up.effect.meaning(up.by));
+    let short = world.carry.stock.short_of(&up.costs[0]);
+    assert_eq!(said[1], format!("Needs {} more.", short.text()));
+    // Enough in store: it says how to build.
+    world.carry.stock = up.costs[0];
+    let (_, said) = dino::plan::village_words(&world).unwrap();
+    assert!(said[1].contains("{a}"), "{said:?}");
+    // Every other row has a line too.
+    for row in [
+        world.plan.spears_row(),
+        world.plan.nets_row(),
+        world.plan.region_row(),
+        world.plan.hunt_row(),
+    ] {
+        world.plan.row = row;
+        assert!(dino::plan::village_words(&world).is_some(), "row {row}");
+    }
+}
+
+#[test]
+fn short_of_counts_only_what_is_missing() {
+    let have = dino::stock::Stock {
+        wood: 3,
+        stone: 1,
+        ..Default::default()
+    };
+    let want = dino::stock::Stock {
+        wood: 2,
+        stone: 3,
+        rope: 1,
+        ..Default::default()
+    };
+    let short = have.short_of(&want);
+    assert_eq!((short.wood, short.stone, short.rope), (0, 2, 1));
+    assert_eq!(short.text(), "2 stone, 1 rope");
+}

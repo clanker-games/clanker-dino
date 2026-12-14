@@ -113,6 +113,15 @@ impl Stock {
         true
     }
 
+    /// What `other` has that this lacks, item by item.
+    pub fn short_of(&self, other: &Stock) -> Stock {
+        let mut out = Stock::default();
+        for item in Item::ALL {
+            *out.get_mut(item) = other.get(item).saturating_sub(self.get(item));
+        }
+        out
+    }
+
     pub fn is_empty(&self) -> bool {
         Item::ALL.iter().all(|i| self.get(*i) == 0)
     }
