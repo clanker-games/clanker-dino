@@ -18,6 +18,7 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- A hunter who falls now lies sprawled, arms and legs out, so you can tell at a glance who is down.
 - The village has people in it: the ones at home walk between their huts and the fire.
 
 - A guided first hunt: a line at the bottom says what to do next and a yellow arrow points the way, and a big cue says when to blow the horn and when to dodge.

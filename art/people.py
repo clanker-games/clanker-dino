@@ -74,8 +74,10 @@ def person(variant):
     def build(pose):
         if pose == "down":
             # Fallen on their back, head behind where they stood: seen this
-            # upright, a body on its side would look like one standing.
-            shapes, blend = build("stand")
+            # upright, a body on its side would look like one standing. Arms
+            # flung past the head and legs apart, so the shape reads as a
+            # body down and not as a log.
+            shapes, blend = build("sprawl")
             for sh in shapes:
                 flat = lambda p: np.array([-p[2] * 0.95, p[1], p[0] + 1.3 * SIZE])
                 if isinstance(sh, Cap):
@@ -89,7 +91,7 @@ def person(variant):
         for side, ph in ((-1, 0.0), (1, math.pi)):
             stride, lift = dinos.step(pose, ph, 2.6)
             hip = (0.0, side * 0.55, 3.2 + bob)
-            foot = (stride, side * 0.62, 0.45 + lift)
+            foot = (stride, side * (1.35 if pose == "sprawl" else 0.62), 0.45 + lift)
             sh.append(Cap(hip, foot, 0.55, 0.42, "skin"))
             sh.append(Ell((foot[0] + 0.25, foot[1], foot[2] - 0.1), (0.55, 0.32, 0.3), "wrap", True))
         lean = {"thrust": 0.5, "throw": -0.35}.get(pose, 0.0)
@@ -104,9 +106,13 @@ def person(variant):
         shoulder_r = (lean, 1.3, 5.0 + bob)
         hand, _ = hand_of(pose)
         hand = (hand[0], hand[1], hand[2] + bob)
+        if pose == "sprawl":
+            hand = (0.4, 2.5, 7.4)
         sh.append(Cap(shoulder_r, hand, 0.42, 0.36, "skin"))
         shoulder_l = (lean, -1.3, 5.0 + bob)
-        if pose == "throw":
+        if pose == "sprawl":
+            left = (-0.2, -2.6, 6.2)
+        elif pose == "throw":
             left = (1.3, -1.1, 5.4)
         elif pose == "thrust":
             left = (1.8, -0.4, 4.7)
