@@ -12,12 +12,20 @@ start = "village"
 show_rings = false
 
 [player]
+# Yards a second. Each is a whole number of pixels a second (4 a yard) on an
+# even beat: 30 px/s is a pixel every second step, 20 every third, 40 two in
+# three, 50 five in six, 60 every step. Others hitch under the view.
+# A diagonal moves each axis at its own speed: 5 makes a diagonal walk 94% of
+# a straight one.
 walk = 7.5
-sprint = 13.0
+walk_diagonal = 5.0
+sprint = 12.5
+sprint_diagonal = 10.0
 # Dodge: a quick hop that is safe from harm for its first part.
-dodge_speed = 18.0
-dodge_time = 0.35
-dodge_safe = 0.25
+dodge_speed = 15.0
+dodge_diagonal = 10.0
+dodge_time = 0.42
+dodge_safe = 0.3
 dodge_gap = 0.6
 stamina = 100.0
 sprint_cost = 22.0

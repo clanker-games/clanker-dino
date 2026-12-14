@@ -2,6 +2,18 @@
 
 The milestones are in `design.md`. This is where the work stands.
 
+## Overnight pass, 2026-12-14
+
+Matthew played the v0.2 build and asked (2026-12-13, 10:37 PM ET) for a pass on getting into the game, which was far too much at once, and a fix for the hunter walking jittery sideways, then anything else useful until Monday morning. He is away, so every default below was taken without him and is listed here.
+
+**Smooth walking.** The hunter shook while walking because the view eased toward the hunter and was rounded to whole pixels on its own, while the hunter moved half a pixel a step and was rounded separately: the two roundings fell on different steps, so the hunter shifted a pixel back and forth on the screen. A diagonal was worse: x and y each kept their own fraction, so they stepped on alternate frames and the world zigzagged sideways and up and down in turn. The view's lean toward the pointer was worked out from the pointer's place in the world, which the view itself moves, so the two chased each other. Logger had the same two causes and fixed them in game code (its D21 and `docs/engine-notes/whole-pixel-walking.md`); the engine has no bug here, so the fix is in this game:
+
+- `camera.rs` locks the view to the hunter's whole-pixel place. Only the lean eases, and it comes from the pointer's place on the screen. The hunter stays still on the screen while walking, sprinting or dodging, but where the valley's edge stops the view.
+- `player::beat_move` moves walks, sprints and dodges in whole pixels: a count of sixtieths of a pixel shared by both axes, so a diagonal moves x and y on the same steps. Speeds are whole pixels a second on an even beat: walk 30 (a pixel every second step), sprint 50 (five in six), dodge 60. A diagonal has its own speed an axis (`walk_diagonal` 20, `sprint_diagonal` 40, `dodge_diagonal` 40). The village walk uses it too. A dodge along the aim, not one of the eight ways, still moves at its speed in parts of a pixel.
+- The walk pose holds between pixels instead of flicking to standing on the steps that do not move.
+- Defaults taken: sprint 13 → 12.5 yards a second (still faster than the raptor's 11); a diagonal walk is 94% of a straight one and a diagonal sprint 113%; the dodge is 15 yards a second for 0.42 s (was 18 for 0.35 s, the same 6.3 yards), safe for its first 0.3 s.
+- Checks, `tests/walk.rs`: the hunter stays on the same screen pixel for 40 steps every way, walking and sprinting, with and without the pointer; a diagonal moves both axes on the same steps; a straight walk moves on every second step from standing and after a turn; every tuned speed is a whole number of pixels on an even beat; the walk pose holds; a village diagonal moves both axes together. Before the fix, a diagonal with the pointer held moved the hunter on the screen on 72 of 89 steps.
+
 ## Status, 2026-12-12
 
 **Art pass (2026-12-12):** each region has a look (`[valley] look`: ravine, flats, ridge, basin) drawn by `scenery.rs`: its own ground, patches, plants and rock with south faces and shadows; the village has thatched huts, a fire ring, racks, props by each station, a tree line and gate posts (no walls, per the design). Gameplay, collision and tuning are unchanged; `tests/scenery.rs` checks the looks differ and stay put.

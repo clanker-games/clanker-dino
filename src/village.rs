@@ -313,19 +313,27 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input) -> Step {
         dir.y += 1.0;
     }
     if dir != Vec2::ZERO {
-        let dir = dir.normalized();
         world.player.aim = dir.angle();
-        let speed = yd(world.tuning.player.walk) / 60.0;
-        let p = world.player.pos;
+        let t = &world.tuning.player;
+        let (straight, diagonal) = (yd(t.walk), yd(t.walk_diagonal));
+        let delta = crate::player::beat_move(&mut world.player.beat, dir, straight, diagonal);
+        let before = world.player.pos;
         // Each axis alone, so the player slides along a hut.
-        let x = p + vec2(dir.x * speed, 0.0);
+        let p = world.player.pos;
+        let x = p + vec2(delta.x, 0.0);
         if !blocked(world, x) {
             world.player.pos = x;
         }
-        let y = world.player.pos + vec2(0.0, dir.y * speed);
+        let y = world.player.pos + vec2(0.0, delta.y);
         if !blocked(world, y) {
             world.player.pos = y;
         }
+        let moved = world.player.pos.distance(before);
+        world.player.walked = (world.player.walked + moved) % crate::player::WALK_CYCLE;
+        world.player.moving = moved > 0.0 || (delta == Vec2::ZERO && world.player.moving);
+    } else {
+        world.player.beat = 0;
+        world.player.moving = false;
     }
     if rect_of(world.tuning.village.gate).contains(world.player.pos) {
         return Step::Out;

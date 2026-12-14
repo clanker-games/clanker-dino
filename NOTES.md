@@ -15,6 +15,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Fixes
 
+- Walking no longer shakes: the hunter stays steady on the screen and the valley scrolls smoothly, sideways and on diagonals too.
+
 # v0.2 · 2026-12-13
 
 ## Gameplay

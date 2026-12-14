@@ -18,9 +18,14 @@ use crate::{Event, World, steps, yd};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PlayerTuning {
+    /// Yards a second along an axis, and an axis on a diagonal: each a whole
+    /// number of pixels a second that steps on an even beat (see `beat_move`).
     pub walk: f32,
+    pub walk_diagonal: f32,
     pub sprint: f32,
+    pub sprint_diagonal: f32,
     pub dodge_speed: f32,
+    pub dodge_diagonal: f32,
     pub dodge_time: f32,
     pub dodge_safe: f32,
     pub dodge_gap: f32,
@@ -93,6 +98,10 @@ pub struct Player {
     /// Whether it moved this step.
     #[serde(default)]
     pub moving: bool,
+    /// Sixtieths of a pixel toward the next whole pixel of a walk, sprint or
+    /// dodge, shared by both axes (`beat_move`).
+    #[serde(default)]
+    pub beat: u32,
 }
 
 impl Player {
@@ -120,6 +129,7 @@ impl Player {
             stride: 0.0,
             walked: 0.0,
             moving: false,
+            beat: 0,
         }
     }
 
@@ -132,6 +142,55 @@ impl Player {
         let dodge_steps = steps(tuning.dodge_time);
         let safe_steps = steps(tuning.dodge_safe);
         self.safe > 0 || (self.dodge > 0 && dodge_steps - self.dodge < safe_steps)
+    }
+}
+
+/// One of the eight ways, each part -1, 0 or 1, if `way` is one.
+pub fn eight_way(way: Vec2) -> Option<Vec2> {
+    let part = |v: f32| {
+        if v > 0.0 {
+            1.0
+        } else if v < 0.0 {
+            -1.0
+        } else {
+            0.0
+        }
+    };
+    let grid = vec2(part(way.x), part(way.y));
+    if grid == Vec2::ZERO {
+        return None;
+    }
+    (way.normalized().distance(grid.normalized()) < 1e-3).then_some(grid)
+}
+
+/// Whole pixels to move this step along `way`, one of the eight ways, at
+/// `straight` pixels a second along an axis or `diagonal` pixels a second on
+/// each axis of a diagonal. `beat` keeps the sixtieths of a pixel between
+/// steps, one count for both axes, so a diagonal moves x and y on the same
+/// steps and never zigzags; a speed of 30, 40 or 60 a second moves on an
+/// even beat, so the world never hitches under the view (Logger's D21 and
+/// engine note "whole-pixel walking").
+pub fn beat_move(beat: &mut u32, way: Vec2, straight: f32, diagonal: f32) -> Vec2 {
+    let Some(grid) = eight_way(way) else {
+        return way;
+    };
+    let speed = if grid.x != 0.0 && grid.y != 0.0 {
+        diagonal
+    } else {
+        straight
+    };
+    *beat += speed.round().max(0.0) as u32;
+    let pixels = *beat / 60;
+    *beat %= 60;
+    grid * pixels as f32
+}
+
+/// A dodge's move this step: along one of the eight ways on the beat, or, a
+/// dodge along the aim, straight at its speed.
+fn dodge_delta(p: &mut Player, t: &PlayerTuning) -> Vec2 {
+    match eight_way(p.dodge_way) {
+        Some(grid) => beat_move(&mut p.beat, grid, yd(t.dodge_speed), yd(t.dodge_diagonal)),
+        None => p.dodge_way.normalized() * yd(t.dodge_speed) * DT,
     }
 }
 
@@ -180,26 +239,20 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<
             p.aim = way.angle();
         }
     }
+    // The way held, one of eight: each part -1, 0 or 1.
     let wish = vec2(input.axis_x(), input.axis_y());
-    let wish = if wish.length() > 0.0 {
-        wish.normalized()
-    } else {
-        wish
-    };
 
-    // Moving: a knock, a dodge, a sprint or a walk.
+    // Moving: a knock, a dodge, a sprint or a walk. Walks, sprints and dodges
+    // along one of the eight ways go in whole pixels on an even beat, so the
+    // view that follows the hunter scrolls the world smoothly.
     let (delta, loud) = if p.knock_left > 0 {
         p.knock_left -= 1;
         (p.knock * DT, 0.0)
     } else if p.dodge > 0 {
         p.dodge -= 1;
-        (p.dodge_way * yd(t.dodge_speed) * DT, 0.0)
+        (dodge_delta(p, &t), 0.0)
     } else if pressed.b && p.dodge_wait == 0 && p.stamina >= t.dodge_cost {
-        let way = if wish.length() > 0.0 {
-            wish
-        } else {
-            p.facing()
-        };
+        let way = if wish != Vec2::ZERO { wish } else { p.facing() };
         p.dodge_way = way;
         p.dodge = steps(t.dodge_time);
         p.dodge_wait = steps(t.dodge_gap);
@@ -208,19 +261,22 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<
         events.push(Event::PlayerDodged);
         let pos = p.pos;
         world.noises.player(pos, t.noise_dodge, NoiseKind::Dodge);
-        (way * yd(t.dodge_speed) * DT, 0.0)
-    } else if wish.length() > 0.0 {
+        (dodge_delta(p, &t), 0.0)
+    } else if wish != Vec2::ZERO {
         let sprint = input.a && p.stamina > 0.0;
         p.sprinting = sprint;
         if sprint {
             p.stamina = (p.stamina - t.sprint_cost * DT).max(0.0);
             p.rest = steps(t.regain_after);
-            (wish * yd(t.sprint) * DT, t.noise_sprint)
+            let d = beat_move(&mut p.beat, wish, yd(t.sprint), yd(t.sprint_diagonal));
+            (d, t.noise_sprint)
         } else {
-            (wish * yd(t.walk) * DT, t.noise_walk)
+            let d = beat_move(&mut p.beat, wish, yd(t.walk), yd(t.walk_diagonal));
+            (d, t.noise_walk)
         }
     } else {
         p.sprinting = false;
+        p.beat = 0;
         (Vec2::ZERO, 0.0)
     };
     if p.rest == 0 {
@@ -229,7 +285,10 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<
     let before = p.pos;
     p.pos = valley::move_body(&world.tuning.valley, p.pos, delta, RADIUS);
     let moved = p.pos.distance(before);
-    p.moving = moved > 0.01;
+    // A step of the beat with no whole pixel still walks: the hunter keeps
+    // their walk pose between pixels instead of flicking to standing.
+    let between = delta == Vec2::ZERO && wish != Vec2::ZERO;
+    p.moving = moved > 0.01 || (between && p.moving);
     p.walked = (p.walked + moved) % WALK_CYCLE;
     if loud > 0.0 {
         p.stride += p.pos.distance(before);

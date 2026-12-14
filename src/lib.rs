@@ -405,8 +405,10 @@ pub struct World {
     /// Spears broken this hunt, which the spear count allows for.
     pub spears_broken: u32,
     pub noises: Noises,
-    /// The view's top-left, and the same in whole pixels.
-    pub view: Vec2,
+    /// How far the view leans from the player toward the pointer, easing
+    /// (camera.rs).
+    pub lean: Vec2,
+    /// The view's top-left, in whole pixels.
     pub camera: Vec2,
     pub ids: Ids,
     pub carry: Carry,
@@ -454,7 +456,7 @@ impl World {
             baits: Vec::new(),
             spears_broken: 0,
             noises: Noises::default(),
-            view: Vec2::ZERO,
+            lean: Vec2::ZERO,
             camera: Vec2::ZERO,
             ids: Ids::new(),
             carry,
