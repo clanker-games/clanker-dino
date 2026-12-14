@@ -174,6 +174,12 @@ fn shots() {
     world.plan.tab = 0;
     world.plan.row = 1;
     shot(&world, "plan_flats");
+    // With the ravine's objective done, its hunt can be after a duckbill.
+    dino::regions::pick(&mut world, -1);
+    world.carry.region_mut(0).hunt_for = Some(dino::dinos::Species::Duckbill);
+    world.plan.tab = world.plan.fielded + 1;
+    world.plan.row = world.plan.hunt_row();
+    shot(&world, "hunt_for");
     let tuning = dino::Tuning::default();
     let mut carry = dino::Carry::new(&tuning);
     carry.region_mut(0).done = true;

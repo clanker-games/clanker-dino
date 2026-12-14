@@ -122,7 +122,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let taught = crate::intro::draw_hunt(world, d);
     if let Some(region) = world.tuning.regions.get(r).filter(|_| !taught) {
         let line = if world.carry.done(r) {
-            format!("{}: objective done", region.name)
+            if world.quarry() == region.quarry {
+                format!("{}: objective done", region.name)
+            } else {
+                format!("{}: hunt a {}", region.name, world.quarry().name())
+            }
         } else {
             format!("{}: {}", region.name, region.objective)
         };

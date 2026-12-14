@@ -554,12 +554,20 @@ impl World {
             .collect()
     }
 
-    /// The species the hunt here is after: the region's quarry (M6).
+    /// The species the hunt here is after: the region's quarry (M6), or,
+    /// once its objective is done, what the hunt board set it to.
     pub fn quarry(&self) -> Species {
-        self.tuning
+        let r = self.carry.region;
+        let own = self
+            .tuning
             .regions
-            .get(self.carry.region)
-            .map_or(Species::Raptor, |r| r.quarry)
+            .get(r)
+            .map_or(Species::Raptor, |x| x.quarry);
+        let done = self.carry.regions.get(r).is_some_and(|c| c.done);
+        match self.carry.regions.get(r).and_then(|c| c.hunt_for) {
+            Some(s) if done && self.tuning.prey(r).contains(&s) => s,
+            _ => own,
+        }
     }
 
     /// One of the quarry lies dead, so the hunt is won. In a scenario with

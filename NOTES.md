@@ -11,6 +11,7 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Once a region's objective is done, the longhouse can send a hunt there after any of its dinosaurs, not only its quarry.
 - The ravines on Fern flats, Ash ridge and the Old basin wind instead of running dead straight.
 - Snappers: a pair of small, quick meat-eaters hunts on Ash ridge, and they go for your squads before they go for you.
 - The first ravine bends south at its far end instead of running dead straight.

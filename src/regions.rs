@@ -94,6 +94,10 @@ pub struct RegionCarry {
     pub raptor_spears: u32,
     /// Hunts the raptor here was hurt in and lived.
     pub raptor_scars: u32,
+    /// With the objective done, what a hunt here is after, if the hunt board
+    /// changed it from the region's quarry.
+    #[serde(default)]
+    pub hunt_for: Option<Species>,
 }
 
 impl Tuning {
@@ -131,6 +135,27 @@ impl Tuning {
     }
 
     /// The name of region `r`.
+    /// What a hunt in region `r` can be after once its objective is done:
+    /// its quarry first, then its den's hunter, its groups' species and the
+    /// herd's, each once.
+    pub fn prey(&self, r: usize) -> Vec<Species> {
+        let Some(region) = self.regions.get(r) else {
+            return vec![Species::Raptor];
+        };
+        let mut list = vec![region.quarry, region.hunter];
+        list.extend(region.groups.iter().map(|g| g.species));
+        if region.herd.unwrap_or(self.hunt.herd) > 0 {
+            list.push(Species::Duckbill);
+        }
+        let mut seen = Vec::new();
+        for s in list {
+            if !seen.contains(&s) {
+                seen.push(s);
+            }
+        }
+        seen
+    }
+
     pub fn region_name(&self, r: usize) -> &str {
         self.regions
             .get(r)

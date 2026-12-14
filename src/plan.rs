@@ -121,6 +121,11 @@ impl Plan {
     pub fn region_row(&self) -> usize {
         3 + self.ups
     }
+    /// The village tab's row for what the hunt is after, once the region's
+    /// objective is done.
+    pub fn hunt_row(&self) -> usize {
+        4 + self.ups
+    }
 
     /// The recipe on a row of the crafting tab.
     pub fn recipe_of(&self, row: usize) -> Option<usize> {
@@ -134,7 +139,7 @@ impl Plan {
             return 1 + self.crafts + 1;
         }
         if self.on_village() {
-            return 1 + self.ups + 3 + 1;
+            return 1 + self.ups + 4 + 1;
         }
         2 + self.shown().map_or(0, |p| p.rules.len()) * 2 + 1
     }
@@ -188,6 +193,14 @@ fn change(world: &mut World, row: usize, by: i32) {
             gear.nets = step(gear.nets, most_nets);
         } else if row == region {
             crate::regions::pick(world, by);
+        } else if row == plan.hunt_row() {
+            let r = world.carry.region;
+            if world.carry.region_mut(r).done {
+                let prey = world.tuning.prey(r);
+                let now = world.quarry();
+                let next = cycle(&prey, now, by);
+                world.carry.region_mut(r).hunt_for = Some(next);
+            }
         }
         return;
     }
@@ -387,6 +400,18 @@ fn value_text(world: &World, row: usize) -> String {
         }
         if row == plan.region_row() {
             return format!("< {} >", world.tuning.region_name(world.carry.region));
+        }
+        if row == plan.hunt_row() {
+            let done = world
+                .carry
+                .regions
+                .get(world.carry.region)
+                .is_some_and(|c| c.done);
+            return if done {
+                format!("< a {} >", world.quarry().name())
+            } else {
+                format!("the {}, its objective", world.quarry().name())
+            };
         }
         return String::new();
     }
@@ -779,11 +804,22 @@ fn draw_village(world: &World, d: &mut DrawList) {
         (plan.spears_row(), "Take spears"),
         (plan.nets_row(), "Take nets"),
         (plan.region_row(), "Set out to"),
+        (plan.hunt_row(), "Hunt for"),
     ] {
         cursor(world, i, d);
         let y = row_at(plan, i);
         d.text(vec2(28.0, y), label, DIM).tag("plan_row", i as u32);
-        let color = if i == plan.row { PICK } else { INK };
+        let open = i != plan.hunt_row()
+            || world
+                .carry
+                .regions
+                .get(world.carry.region)
+                .is_some_and(|c| c.done);
+        let color = match (i == plan.row, open) {
+            (_, false) => DIM,
+            (true, true) => PICK,
+            (false, true) => INK,
+        };
         d.text(vec2(UP_X, y), value_text(world, i), color)
             .tag("plan_value", i as u32);
     }
