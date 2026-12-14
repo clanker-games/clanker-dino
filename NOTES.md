@@ -15,6 +15,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- The village has people in it: the ones at home walk between their huts and the fire.
+
 - A guided first hunt: a line at the bottom says what to do next and a yellow arrow points the way, and a big cue says when to blow the horn and when to dodge.
 - The village's top line is shorter, and a shut station says when it opens.
 - The plan screen is easier to read: a title for where you are, smaller rows, each squad's rules spelled out in words, a bigger map, and the keys on one bar at the bottom.

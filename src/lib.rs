@@ -28,6 +28,7 @@ pub mod terrain;
 pub mod traps;
 pub mod valley;
 pub mod village;
+pub mod villagers;
 
 use camera::CameraTuning;
 use dinos::{Dino, Species, SpeciesTable};
@@ -944,6 +945,7 @@ impl Game for World {
         }
         if self.phase == Phase::Village {
             village::draw(self, d);
+            villagers::draw(self, d);
             player::draw(self, d);
             village::draw_hud(self, d);
             intro::draw_village(self, d);

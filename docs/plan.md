@@ -36,6 +36,8 @@ Matthew played the v0.2 build and asked (2026-12-13, 10:37 PM ET) for a pass on 
 - Defaults taken: the titles' words, the layout above, and "meat-eater" for a predator in the rules' words.
 - Checks: every suite passes; the map click test now asks the plan screen where the lip is (`plan::on_map`). Pictures: `out/ux/after/menu_*.png` and `hud_*.png` against `out/ux/before/`.
 
+**People at home (`src/villagers.rs`).** The village had nobody in it but the hunter. Now the people at home, up to six, walk between a hut's door or a station and the fire, and stand a while at each end, in the squads' blue. They are scenery worked out from the tick alone: no state, no save, nothing stops on them. Defaults taken: six ways (four huts' doors, the hunt board, the workbench; not the longhouse, whose way would cross its mat), 12 pixels a second, rests of 3 to 6 seconds out and 5 or 8 by the fire. Checks, `tests/villagers.rs`: as many walk as are home, up to the ways; none stands in a hut, on a mat or in the fire for two minutes of ticks; each moves a pixel at a time and rests; the same tick gives the same places.
+
 ## Status, 2026-12-12
 
 **Art pass (2026-12-12):** each region has a look (`[valley] look`: ravine, flats, ridge, basin) drawn by `scenery.rs`: its own ground, patches, plants and rock with south faces and shadows; the village has thatched huts, a fire ring, racks, props by each station, a tree line and gate posts (no walls, per the design). Gameplay, collision and tuning are unchanged; `tests/scenery.rs` checks the looks differ and stay put.
