@@ -341,3 +341,39 @@ fn six_squads_tabs_show_every_name_whole() {
         assert_eq!(text, &want);
     }
 }
+
+#[test]
+fn the_plan_map_says_what_its_marks_are() {
+    let tuning = Tuning::default();
+    let carry = Carry::new(&tuning);
+    let mut world = World::begin(1, tuning, carry, None, "village");
+    world.phase = Phase::Plan;
+    let words = |world: &World| -> Vec<String> {
+        let mut d = DrawList::new();
+        world.draw(&mut d);
+        d.tagged("plan_legend")
+            .filter_map(|c| match &c.op {
+                Op::Text { text, .. } => Some(text.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    let leader = world.tuning.squads.roster[0].leader.clone();
+    assert_eq!(
+        words(&world),
+        vec![
+            "trap".to_string(),
+            format!("where {leader}'s squad stands"),
+            "another place to stand".into(),
+        ]
+    );
+    // Every line stays on the screen and clear of the keys under it.
+    let mut d = DrawList::new();
+    world.draw(&mut d);
+    for c in d.tagged("plan_legend") {
+        if let Op::Text { pos, text, .. } = &c.op {
+            assert!(pos.x + text.len() as f32 * 8.0 <= 640.0, "{text} runs off");
+            assert!(pos.y + 8.0 < 252.0, "{text} reaches the keys");
+        }
+    }
+}

@@ -917,6 +917,7 @@ fn draw_side(world: &World, d: &mut DrawList) {
             .tag("plan_takes", k as u32);
         y += 10.0;
     }
+    draw_legend(world, y + 6.0, d);
     let keys = std::iter::once("On the hunt").chain(HUNT_KEYS);
     let top = 252.0;
     for (k, line) in keys.enumerate() {
@@ -924,6 +925,37 @@ fn draw_side(world: &World, d: &mut DrawList) {
         d.text(vec2(RIGHT_X, top + k as f32 * 11.0), line, color)
             .tag("plan_help", k as u32);
     }
+}
+
+/// What the marks on the small map are, each beside its own mark: a trap's
+/// box, this squad ringed in its color, another place a squad can stand.
+fn draw_legend(world: &World, top: f32, d: &mut DrawList) {
+    let n = world.plan.tab;
+    let leader = (n < world.plan.fielded && n < world.plan.squads.len()).then(|| leader(world, n));
+    let mut y = top;
+    let x = RIGHT_X + 4.0;
+    d.rect_outline(Rect::new(x - 3.0, y + 1.0, 7.0, 6.0), Color::hex(0xe0a040))
+        .tag("plan_legend", 0);
+    d.text(vec2(RIGHT_X + 12.0, y), "trap", DIM)
+        .tag("plan_legend", 0);
+    y += 11.0;
+    if let Some(leader) = leader {
+        let at = vec2(x, y + 4.0);
+        d.circle(at, 3.0, squad_color(n)).tag("plan_legend", 1);
+        d.stroke(&ring(at, 5.0), 1.0, PICK)
+            .closed()
+            .tag("plan_legend", 1);
+        let mut words = format!("where {leader}'s squad stands");
+        if words.len() > 26 {
+            words = "where this squad stands".into();
+        }
+        d.text(vec2(RIGHT_X + 12.0, y), words, DIM)
+            .tag("plan_legend", 1);
+        y += 11.0;
+    }
+    d.circle(vec2(x, y + 4.0), 2.0, DIM).tag("plan_legend", 2);
+    d.text(vec2(RIGHT_X + 12.0, y), "another place to stand", DIM)
+        .tag("plan_legend", 2);
 }
 
 /// The hunt's keys, as the plan screen and the pause list them.
