@@ -976,6 +976,19 @@ pub fn draw(dino: &Dino, row: &SpeciesTuning, tick: u32, d: &mut DrawList) {
     }
 }
 
+/// A dinosaur lit up for a moment, as a wound shows (feel.rs).
+pub fn draw_lit(dino: &Dino, row: &SpeciesTuning, tick: u32, d: &mut DrawList) {
+    let (sprite, _, _) = art(dino.species);
+    let (pose, _) = pose(dino, row, tick);
+    let frame = heading_frame(dino.heading) * POSES + pose;
+    for _ in 0..2 {
+        d.sprite(sprite, dino.pos)
+            .frame(frame)
+            .blend(Blend::Lighter)
+            .tag("dino_lit", dino.id);
+    }
+}
+
 /// The rings and state in the debug layer, and in the view when `show` is on.
 pub fn draw_rings(dino: &Dino, row: &SpeciesTuning, show: bool, d: &mut DrawList) {
     if !dino.alive() {

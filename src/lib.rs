@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod camera;
 pub mod dinos;
+pub mod feel;
 pub mod hud;
 pub mod intro;
 pub mod nets;
@@ -444,6 +445,9 @@ pub struct World {
     /// per-step check holds the count.
     pub spears_total: u32,
     pub prev_input: Input,
+    /// Dust, flashes and the view's shake (feel.rs), for the eye only.
+    #[serde(default)]
+    pub feel: feel::Feel,
 }
 
 impl World {
@@ -490,6 +494,7 @@ impl World {
             horn_ago: None,
             spears_total: 0,
             prev_input: Input::NONE,
+            feel: feel::Feel::default(),
             tuning,
         };
         scenarios::setup(&mut world, start);
@@ -937,7 +942,10 @@ impl Game for World {
                 }
             }
             _ => {
+                let first = events.len();
+                feel::step(&mut self.feel, self.tick);
                 self.step_hunt(input, &pressed, events);
+                feel::react(self, &events[first..]);
                 self.step_ending(events);
             }
         }
@@ -959,7 +967,7 @@ impl Game for World {
             intro::draw_village(self, d);
             return;
         }
-        d.camera(self.camera);
+        d.camera(self.camera + self.feel.offset(self.tick));
         let (w, h) = <World as Game>::CANVAS_SIZE;
         let view = Rect::new(self.camera.x, self.camera.y, w as f32, h as f32);
         terrain::draw(self, view, d);
@@ -981,7 +989,11 @@ impl Game for World {
         }
         for dino in &order {
             dinos::draw(dino, self.row(dino.species), self.tick, d);
+            if self.feel.flashing(dino.id) {
+                dinos::draw_lit(dino, self.row(dino.species), self.tick, d);
+            }
         }
+        feel::draw(&self.feel, self.tick, d);
         nets::draw_caught(self, d);
         for dino in &self.dinos {
             dinos::draw_rings(dino, self.row(dino.species), self.tuning.show_rings, d);
