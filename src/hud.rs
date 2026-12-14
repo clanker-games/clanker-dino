@@ -138,6 +138,18 @@ pub fn draw(world: &World, d: &mut DrawList) {
         )
         .tag("region", r as u32);
         d.text(vec2(8.0, 346.0), line, dim).tag("region", r as u32);
+        if world.phase == Phase::Hunt && !world.paused {
+            let keys = "{start}: pause, keys";
+            let w = engine::buttons::shown_len(keys) as f32 * 8.0;
+            d.round_rect(
+                Rect::new(636.0 - w - 8.0, 343.0, w + 8.0, 14.0),
+                3.0,
+                Color::hex(0x101810).with_alpha(150),
+            )
+            .tag("pause_hint", 0);
+            d.text(vec2(636.0 - w - 4.0, 346.0), keys, dim)
+                .tag("pause_hint", 1);
+        }
     }
     let banner = match world.phase {
         Phase::Won => Some(format!(

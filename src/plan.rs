@@ -873,23 +873,25 @@ fn draw_side(world: &World, d: &mut DrawList) {
             .tag("plan_takes", k as u32);
         y += 10.0;
     }
-    let keys = [
-        "On the hunt",
-        "WASD or arrows: walk",
-        "Space or {a}: run",
-        "{b}: dodge",
-        "Shift: blow the horn",
-        "Click: stab",
-        "Right click: throw a spear",
-        "1 or middle click: net",
-    ];
+    let keys = std::iter::once("On the hunt").chain(HUNT_KEYS);
     let top = 252.0;
-    for (k, line) in keys.iter().enumerate() {
+    for (k, line) in keys.enumerate() {
         let color = if k == 0 { PICK } else { DIM };
-        d.text(vec2(RIGHT_X, top + k as f32 * 11.0), *line, color)
+        d.text(vec2(RIGHT_X, top + k as f32 * 11.0), line, color)
             .tag("plan_help", k as u32);
     }
 }
+
+/// The hunt's keys, as the plan screen and the pause list them.
+pub const HUNT_KEYS: [&str; 7] = [
+    "WASD or arrows: walk",
+    "Space or {a}: run",
+    "{b}: dodge",
+    "Shift: blow the horn",
+    "Click: stab",
+    "Right click: throw a spear",
+    "1 or middle click: net",
+];
 
 /// The keys of this screen, on the bottom line.
 fn draw_keys(world: &World, d: &mut DrawList) {

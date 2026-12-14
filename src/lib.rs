@@ -18,6 +18,7 @@ pub mod hud;
 pub mod intro;
 pub mod nets;
 pub mod noise;
+pub mod pause;
 pub mod plan;
 pub mod player;
 pub mod regions;
@@ -455,6 +456,9 @@ pub struct World {
     pub tally: results::Tally,
     #[serde(default)]
     pub results: Option<results::Results>,
+    /// The hunt is paused (pause.rs).
+    #[serde(default)]
+    pub paused: bool,
 }
 
 impl World {
@@ -504,6 +508,7 @@ impl World {
             feel: feel::Feel::default(),
             tally: results::Tally::default(),
             results: None,
+            paused: false,
             tuning,
         };
         scenarios::setup(&mut world, start);
@@ -919,6 +924,11 @@ impl Game for World {
 
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
         let pressed = input.newly_pressed(&self.prev_input);
+        if pause::toggle(self, pressed.start) || self.paused {
+            // Paused, the hunt and its clock stand still.
+            self.prev_input = *input;
+            return;
+        }
         self.tick += 1;
         self.phase_time += 1;
         self.noises.begin_step(&self.tuning.noise);
@@ -1016,6 +1026,7 @@ impl Game for World {
         intro::draw_hunt_marker(self, d);
         d.camera(Vec2::ZERO);
         hud::draw(self, d);
+        pause::draw(self, d);
     }
 
     /// The end of a hunt and a craft save the village.
