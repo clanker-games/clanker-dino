@@ -181,6 +181,7 @@ Picked by the agent on 2026-12-12 for the open questions of `design.md`, pending
 - **The largest dinosaurs** are mine, as M6's were: a tyrant as the biggest predator and a longneck as the biggest grazer. Only the Old basin has them. Killing the tyrant is its objective; the basin is the last region, so it opens no trail.
 - **Walking on to the next region** carries the hunt on with what came home and no refill from the village; the squads go too. It counts as neither a win nor a loss.
 - **The trail on** opens at the far corner (north-east in the flats, south-east in the ravine) and is drawn only when open.
+- **Big dinosaurs stir (UX pass):** each spear wound shortens a big dinosaur's stun or opening by its `stir`, so a trap or a dodge is a chance, not a sure kill; see the tuning notes for why and the numbers.
 - **Wounds between hunts:** in M1 a "day" is one hunt. A raptor that lives heals a third of its health and keeps the spears in it, and its rings widen by a quarter for each hunt it was hurt in, up to double.
 
 ## Tuning notes from the headless runs
@@ -197,6 +198,9 @@ Picked by the agent on 2026-12-12 for the open questions of `design.md`, pending
 - M7: in a headless run of the basin with six squads, the player walking straight at the tyrant and blowing the horn every five seconds, the player was at 1 health after 40 seconds; the squads' default plans for spots 4 and 5 were made with no feel for the basin, so the big hunt likely wants its own plan. The rockslide needs a squad of four, which only Teska's squad reaches with one level of the Spear drill.
 
 - M3: with a squad on the Lip, bait at the boulders draws the raptor to the squad, and it ends pressed against the wall under the boulders, which is where the trap wants it. With no one about it stands and eats. Worth seeing in play.
+
+- UX pass, the whole game played headless (`tests/campaign.rs`): a bot starts a new game with its lessons, hunts each region's quarry with spears and nets (it stands by, steps out of every telegraphed move and stabs the opening after it), makes spears and buys upgrades at home, and walks each trail on. It does not lead anything into a trap, so it measures plain spear hunting; traps come on top. Over six seeds nothing got stuck: no hunt that never ends, no trail out of reach, no village left without spears. Before the change below every seed won every region in 3 to 7 minutes of play, most regions in two hunts and the Old basin's tyrant in one, because a dodged move left an opening of 1.6 s, worth three or four stabs at double harm, and a 12 s pit stun was worth more than the tyrant's health.
+- So the big dinosaurs now stir under the spears: each wound takes `stir` seconds off a stun or an opening (hornface and clubtail 0.3, longneck 0.5, tyrant 0.6; raptor, snapper and duckbill none). With it the same bot needs 2 to 7 hunts in the flats and 2 to 7 on the ridge, loses 1 to 5 there, and loses 2 to 7 hunters over the game; the basin is still one hunt, since by then it carries ten spears and two nets. At 0.5 to 1.0 one seed lost 37 hunts in the flats, which is a wall, so the numbers stay low. A human dodges less well than the bot, so this is a first guess to feel in play; `stir = 0` in `tuning.toml` puts a species back as it was.
 
 ## Notes for the next session
 

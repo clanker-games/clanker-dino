@@ -8,7 +8,7 @@
 use dino::dinos::{self, Dino, Species, State};
 use dino::squads::{Rule, Then, When};
 use dino::traps::Stage;
-use dino::{Carry, Event, Phase, Tuning, World, pt, rect_of, yd};
+use dino::{Carry, Event, Phase, Tuning, World, pt, rect_of, steps, yd};
 use engine::prelude::*;
 
 mod common;
@@ -311,4 +311,33 @@ fn the_flats_are_won_with_a_hornface_and_the_raptor_is_not_enough() {
             .iter()
             .any(|e| matches!(e, Event::ObjectiveDone { region: 1 }))
     );
+}
+
+#[test]
+fn a_big_dinosaur_stirs_under_the_spears() {
+    // Each wound takes its row's `stir` off a stun or an opening, so a
+    // stunned tyrant gets up sooner the more it is speared, and a raptor,
+    // which does not stir, lies as long as the net holds it.
+    let (mut world, i) = alone(Species::Tyrant, 3);
+    let stir = world.row(Species::Tyrant).stir;
+    assert!(stir > 0.0, "the tyrant stirs");
+    let at = world.dinos[i].pos;
+    let mut events = Vec::new();
+    dinos::tangle(&mut world.dinos[i], steps(5.0), &mut events);
+    let before = world.dinos[i].timer;
+    hurt(&mut world, i, 1, at + vec2(yd(3.0), 0.0));
+    assert_eq!(world.dinos[i].state, State::Stunned);
+    assert_eq!(before - world.dinos[i].timer, steps(stir));
+
+    world.dinos[i].state = State::Recover;
+    world.dinos[i].timer = steps(1.6);
+    hurt(&mut world, i, 2, at + vec2(yd(3.0), 0.0));
+    assert_eq!(world.dinos[i].state, State::Recover);
+    assert_eq!(world.dinos[i].timer, steps(1.6) - steps(stir));
+
+    let (mut world, i) = alone(Species::Raptor, 0);
+    assert_eq!(world.row(Species::Raptor).stir, 0.0);
+    dinos::tangle(&mut world.dinos[i], steps(5.0), &mut events);
+    hurt(&mut world, i, 1, at);
+    assert_eq!(world.dinos[i].timer, steps(5.0));
 }

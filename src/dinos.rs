@@ -112,6 +112,11 @@ pub struct SpeciesTuning {
     /// Harm a spear loses on it, unless it is stunned or recovering (M6).
     #[serde(default)]
     pub armor: u32,
+    /// Seconds each wound takes off its stun or the opening after its move: a
+    /// big dinosaur stirs under the spears, so a stun or an opening is a
+    /// chance to hurt it, not a sure kill.
+    #[serde(default)]
+    pub stir: f32,
 }
 
 impl SpeciesTuning {
@@ -800,6 +805,9 @@ pub fn hurt(
         return true;
     }
     let weak = (dino.health as f32) < row.flee_below * dino.max_health as f32;
+    if matches!(dino.state, State::Stunned | State::Recover) {
+        dino.timer = dino.timer.saturating_sub(steps(row.stir));
+    }
     if dino.state == State::Stunned {
         return false;
     }
