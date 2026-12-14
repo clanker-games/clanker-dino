@@ -25,7 +25,9 @@ whole games (`cargo test --release --test campaign -- --ignored --nocapture`).
 7. **Ash ridge.** Snappers hunt in pairs and go for your squads.
 8. **Old basin.** Two tar pools slow anyone who wades in, dinosaurs too. One
    sits under the rockslide: a tyrant led into it is slow to get out.
-9. **After a region's goal.** The hunt board lets you hunt any dinosaur that
+9. **Start any hunt after the first.** The region's name and goal show large
+   at the top for a few seconds.
+10. **After a region's goal.** The hunt board lets you hunt any dinosaur that
    region holds.
 
 ## Worth your eye

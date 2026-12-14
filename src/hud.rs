@@ -151,6 +151,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 .tag("pause_hint", 1);
         }
     }
+    if !taught {
+        arrival(world, d);
+    }
     let banner = match world.phase {
         Phase::Won => Some(format!(
             "THE {} IS DOWN",
@@ -178,4 +181,57 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.text_scaled(vec2(320.0 - w / 2.0, 170.0), text, 2, Color::hex(0xf0c850))
             .tag("banner", 1);
     }
+}
+
+/// Seconds the region's name stays up when a hunt starts, the last of them
+/// fading.
+pub const ARRIVAL: f32 = 3.5;
+
+/// The region's name and what the hunt is for, large near the top for the
+/// first seconds of a hunt, so the player knows where they are before the
+/// small line at the bottom has to say it.
+pub fn arrival(world: &World, d: &mut DrawList) {
+    if world.phase != Phase::Hunt || world.paused {
+        return;
+    }
+    let shown = crate::steps(ARRIVAL);
+    if world.phase_time >= shown {
+        return;
+    }
+    let Some(region) = world.tuning.regions.get(world.carry.region) else {
+        return;
+    };
+    let fade = crate::steps(1.0) as f32;
+    let left = (shown - world.phase_time) as f32;
+    let k = (left / fade).clamp(0.0, 1.0);
+    let alpha = |a: f32| (a * k).round() as u8;
+    let name = region.name.to_uppercase();
+    let goal = if world.carry.done(world.carry.region) {
+        format!("Hunt a {}", world.quarry().name())
+    } else {
+        let mut o = region.objective.clone();
+        if let Some(c) = o.get(..1) {
+            o = c.to_uppercase() + &o[1..];
+        }
+        o
+    };
+    let wide = (name.len() as f32 * 16.0).max(goal.len() as f32 * 8.0) + 24.0;
+    let r = Rect::new(320.0 - wide / 2.0, 58.0, wide, 40.0);
+    d.round_rect(r, 4.0, Color::hex(0x101810).with_alpha(alpha(170.0)))
+        .tag("arrival", 0);
+    let nw = name.len() as f32 * 16.0;
+    d.text_scaled(
+        vec2(320.0 - nw / 2.0, 63.0),
+        name,
+        2,
+        Color::hex(0xf0e6c8).with_alpha(alpha(255.0)),
+    )
+    .tag("arrival", 1);
+    let gw = goal.len() as f32 * 8.0;
+    d.text(
+        vec2(320.0 - gw / 2.0, 84.0),
+        goal,
+        Color::hex(0xc8b860).with_alpha(alpha(255.0)),
+    )
+    .tag("arrival", 2);
 }
