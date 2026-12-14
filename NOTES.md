@@ -11,22 +11,42 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v0.3 · 2026-12-14
+
+## Gameplay
+
 - Once a region's objective is done, the longhouse can send a hunt there after any of its dinosaurs, not only its quarry.
 - The ravines on Fern flats, Ash ridge and the Old basin wind instead of running dead straight.
 - Snappers: a pair of small, quick meat-eaters hunts on Ash ridge, and they go for your squads before they go for you.
 - The first ravine bends south at its far end instead of running dead straight.
 - A squad running home no longer gets caught on a corner of rock.
 - A new game starts small: one squad and one trap, and the workbench, the longhouse and more squads open as you hunt and win. Press 0 in the village to open everything at once.
+- Tar pools in the Old basin slow anyone who wades in, dinosaurs too. One sits under the rockslide.
+- Dinosaurs leave footprints that fade, three-toed for the raptor, the snappers and the tyrant, so you can track what you hunt.
+- Big dinosaurs stir sooner from a stun with each spear in them, so a stun is a chance and not a sure kill.
+- The tyrant roars the first time it comes for someone.
 
 ## Interface
 
 - A hunter who falls now lies sprawled, arms and legs out, so you can tell at a glance who is down.
 - The village has people in it: the ones at home walk between their huts and the fire.
-
 - A guided first hunt: a line at the bottom says what to do next and a yellow arrow points the way, and a big cue says when to blow the horn and when to dodge.
 - The village's top line is shorter, and a shut station says when it opens.
 - The plan screen is easier to read: a title for where you are, smaller rows, each squad's rules spelled out in words, a bigger map, and the keys on one bar at the bottom.
 - The hunt's top bar shows the horn filling back up, and each squad in its color, with what it is doing colored by how it is going.
+- More lessons as the village opens: crafting, the second and third traps, and walking on to a new region.
+- Hunters are bigger, and carry a spare spear slung on the back.
+- Villagers have jobs: they work the bench, read the hunt board and carry wood to the fire, and smoke rises from it.
+- After each hunt a panel says what came home, what each trap did, who fell, and one tip for next time.
+- Enter pauses a hunt and shows the keys, the goal and a small map of the valley with you, your squads and the traps.
+- Each hunt opens with the region's name and its goal, large at the top for a few seconds.
+- The hunt board shows every squad's name whole, says what each longhouse upgrade does and what it still needs, and explains the marks on its map.
+- When a clubtail sets its feet to swing at you, the screen says to run clear of its tail; when a hornface or the tyrant charges, it says to dodge. Both stop once that region's goal is done.
+- Dust, stones and a short shake when a trap lands, a flash when a dinosaur is hit, dust at a runner's heels, and birds that scatter when something comes near.
 
 ## Fixes
 
