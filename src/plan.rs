@@ -903,6 +903,23 @@ fn draw_map(world: &World, d: &mut DrawList) {
         d.rect(small(floor), Color::hex(0x6e5a40))
             .tag("plan_map", 2);
     }
+    for r in &v.ravines {
+        let half = crate::yd(r.floor) * 0.5;
+        let line = r.line();
+        for w in line.windows(3).step_by(2) {
+            let (a, b) = (w[0], w[2]);
+            let quad: Vec<Vec2> = [
+                a.0 + a.1 * half,
+                b.0 + b.1 * half,
+                b.0 - b.1 * half,
+                a.0 - a.1 * half,
+            ]
+            .iter()
+            .map(|p| MAP_AT + *p * (MAP_SCALE / crate::YARD))
+            .collect();
+            d.polygon(&quad, Color::hex(0x6e5a40)).tag("plan_map", 2);
+        }
+    }
     // The rock as the hunt draws it, worn and bulging (src/terrain.rs).
     for poly in &crate::terrain::shapes(v).rocks {
         let points: Vec<Vec2> = poly

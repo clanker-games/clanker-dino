@@ -50,9 +50,17 @@ pub fn shapes(valley: &ValleyTuning) -> Rc<Shapes> {
             return s.clone();
         }
         let floors: Vec<Rect> = valley.floors().collect();
-        let rocks: Vec<Vec<Vec2>> = (valley.rocks().enumerate())
+        let mut rocks: Vec<Vec<Vec2>> = (valley.rocks().enumerate())
             .map(|(i, r)| outline(r, &floors, i as u32))
             .collect();
+        for (i, r) in valley.ravines.iter().enumerate() {
+            for side in [-1.0, 1.0] {
+                let wall = ravine_wall(r, side, 900 + i as u32 * 2 + (side > 0.0) as u32);
+                if wall.len() >= 3 {
+                    rocks.push(wall);
+                }
+            }
+        }
         let boxes = rocks.iter().map(|p| bounds(p)).collect();
         let s = Rc::new(Shapes { rocks, boxes });
         if cache.len() >= 8 {
@@ -341,6 +349,49 @@ pub fn outline(rock: Rect, floors: &[Rect], id: u32) -> Vec<Vec2> {
     out
 }
 
+/// One wall of a winding ravine, `side` -1 for its left and 1 for its right,
+/// as one outline: its inner edge, on the floor, only wears back a little, so
+/// the floor never narrows; its outer edge wears back and bulges as a rock's
+/// outer side does; it thins to a rounded tip at each end of the ravine.
+pub fn ravine_wall(r: &crate::valley::Ravine, side: f32, id: u32) -> Vec<Vec2> {
+    let salt = 4100 + id * 31;
+    let line = r.line();
+    if line.len() < 2 {
+        return Vec::new();
+    }
+    let half = yd(r.floor) * 0.5;
+    let wall = yd(r.wall);
+    let mut along = Vec::with_capacity(line.len());
+    let mut s = 0.0;
+    for (i, (p, _)) in line.iter().enumerate() {
+        if i > 0 {
+            s += p.distance(line[i - 1].0);
+        }
+        along.push(s);
+    }
+    let total = s;
+    let back_most = yd(2.4).min(wall * 0.32);
+    let mut inner = Vec::with_capacity(line.len());
+    let mut outer = Vec::with_capacity(line.len());
+    for (i, (p, n)) in line.iter().enumerate() {
+        let s = along[i];
+        let out = *n * side;
+        // Thin to a tip over the last 3 yards at each end.
+        let end = s.min(total - s);
+        let t = (end / yd(3.0)).clamp(0.0, 1.0);
+        let tip = 0.35 + 0.65 * (t * t * (3.0 - 2.0 * t));
+        let near = half + yd(0.4) * wave(s, 24.0, salt + 3);
+        let back = back_most * (wave(s, 30.0, salt) * 1.5 - 0.25).clamp(0.0, 1.0);
+        let swell = SWELL * ((0.55 - wave(s, 52.0, salt + 7)) * 2.6).clamp(0.0, 1.0);
+        let thick = ((wall - back + swell) * tip).max(yd(1.5));
+        inner.push(*p + out * near);
+        outer.push(*p + out * (near + thick));
+    }
+    outer.reverse();
+    inner.extend(outer);
+    inner
+}
+
 /// The ground's kinds for one look, as `assets/ground.map` names them.
 struct Kinds {
     map: &'static str,
@@ -556,6 +607,27 @@ fn build(key: &Key) -> Ground {
             p.x > r.x - by && p.x < r.right() + by && p.y > r.y - by && p.y < r.bottom() + by
         }) || floors.iter().any(|f| {
             p.x > f.x - by && p.x < f.right() + by && p.y > f.y - by && p.y < f.bottom() + by
+        }) || v
+            .ravines
+            .iter()
+            .any(|r| r.off_line(p) < yd(r.floor * 0.5 + r.wall) + by)
+    };
+    let ravine_floor = |c: Vec2| {
+        v.ravines.iter().any(|r| {
+            let half = yd(r.floor) * 0.5;
+            let spill = field(c, 16.0, 41) * yd(8.0) - yd(2.0);
+            // The gravel spills a few yards out of each open end, as wide
+            // as the floor.
+            let n = r.path.len();
+            let ends = n >= 2
+                && [(0, 1), (n - 1, n - 2)].iter().any(|&(a, b)| {
+                    let e = pt(r.path[a]);
+                    let out = (e - pt(r.path[b])).normalized();
+                    let ahead = (c - e).dot(out);
+                    let across = ((c - e) - out * ahead).length();
+                    ahead > -yd(1.0) && ahead < spill && across < half + yd(1.2)
+                });
+            (r.past_end(c) <= 0.0 && r.off_line(c) < half + yd(1.2)) || ends
         })
     };
     let mut grid = vec![k.base; (cols * rows) as usize];
@@ -571,7 +643,8 @@ fn build(key: &Key) -> Ground {
                 let spill = field(c, 16.0, 41) * yd(8.0) - yd(2.0);
                 (grown.contains(c) && (f.contains(c) || rocks.iter().any(|r| r.contains(c))))
                     || off_rect(f, c) < spill
-            }) {
+            }) || ravine_floor(c)
+            {
                 k.floor
             } else if key
                 .trails

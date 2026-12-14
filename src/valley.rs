@@ -30,6 +30,107 @@ pub struct ValleyTuning {
     /// What the region looks like: its ground, plants and rock. Art only.
     #[serde(default)]
     pub look: Look,
+    /// Ravines that wind: a floor along a smooth line, walled by rock on
+    /// both sides (src/terrain.rs wears the walls). Beside `floors` and
+    /// `rocks`, which stay rects.
+    #[serde(default)]
+    pub ravines: Vec<Ravine>,
+}
+
+/// A ravine that winds: its floor follows a smooth curve through `path`, in
+/// yards, `floor` yards wide, with a wall `wall` yards thick on each side.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ravine {
+    pub path: Vec<[f32; 2]>,
+    pub floor: f32,
+    pub wall: f32,
+}
+
+/// Pixels between the points of a ravine's line.
+const LINE_STEP: f32 = 3.0;
+
+impl Ravine {
+    /// The ravine's middle as points about every 3 pixels, a Catmull-Rom curve
+    /// through its path, with the unit normal at each (to the line's right).
+    pub fn line(&self) -> Vec<(Vec2, Vec2)> {
+        let p: Vec<Vec2> = self.path.iter().map(|a| pt(*a)).collect();
+        let n = p.len();
+        if n < 2 {
+            return Vec::new();
+        }
+        let at = |i: isize| p[i.clamp(0, n as isize - 1) as usize];
+        let mut points = Vec::new();
+        for i in 0..n - 1 {
+            let (p0, p1, p2, p3) = (
+                at(i as isize - 1),
+                at(i as isize),
+                at(i as isize + 1),
+                at(i as isize + 2),
+            );
+            let steps = (p1.distance(p2) / LINE_STEP).ceil().max(1.0) as usize;
+            for k in 0..steps {
+                let t = k as f32 / steps as f32;
+                let (t2, t3) = (t * t, t * t * t);
+                let q = (p1 * 2.0
+                    + (p2 - p0) * t
+                    + (p0 * 2.0 - p1 * 5.0 + p2 * 4.0 - p3) * t2
+                    + (p1 * 3.0 - p0 - p2 * 3.0 + p3) * t3)
+                    * 0.5;
+                points.push(q);
+            }
+        }
+        points.push(p[n - 1]);
+        let m = points.len();
+        (0..m)
+            .map(|i| {
+                let a = points[i.saturating_sub(1)];
+                let b = points[(i + 1).min(m - 1)];
+                let d = (b - a).normalized();
+                (points[i], vec2(-d.y, d.x))
+            })
+            .collect()
+    }
+
+    /// How far `p` is from the ravine's middle line, in pixels.
+    pub fn off_line(&self, p: Vec2) -> f32 {
+        let line = self.line();
+        let mut best = f32::MAX;
+        for w in line.windows(2) {
+            let (a, b) = (w[0].0, w[1].0);
+            let ab = b - a;
+            let len2 = ab.dot(ab);
+            let t = if len2 > 0.0 {
+                ((p - a).dot(ab) / len2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            best = best.min(p.distance(a + ab * t));
+        }
+        best
+    }
+
+    /// How far `p` lies out past the nearer open end, along the ravine's
+    /// line there, in pixels: 0 or less beside the ravine.
+    pub fn past_end(&self, p: Vec2) -> f32 {
+        let n = self.path.len();
+        if n < 2 {
+            return 0.0;
+        }
+        [(0, 1), (n - 1, n - 2)]
+            .iter()
+            .map(|&(a, b)| {
+                let e = pt(self.path[a]);
+                let out = (e - pt(self.path[b])).normalized();
+                (p - e).dot(out)
+            })
+            .fold(f32::MIN, f32::max)
+    }
+
+    /// Is `p` on the ravine's floor?
+    pub fn on_floor(&self, p: Vec2) -> bool {
+        self.past_end(p) <= 0.0 && self.off_line(p) < crate::yd(self.floor) * 0.5
+    }
 }
 
 impl ValleyTuning {
@@ -44,6 +145,11 @@ impl ValleyTuning {
 
     pub fn floors(&self) -> impl Iterator<Item = Rect> + '_ {
         self.floors.iter().map(|r| rect_of(*r))
+    }
+
+    /// Is `p` on a corridor's floor: a floor rect or a ravine's?
+    pub fn on_floor(&self, p: Vec2) -> bool {
+        self.floors().any(|f| f.contains(p)) || self.ravines.iter().any(|r| r.on_floor(p))
     }
 
     pub fn home(&self) -> Vec2 {

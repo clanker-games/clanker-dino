@@ -181,7 +181,12 @@ fn shots() {
     world.player.pos = dino::pt([210.0, 112.0]);
     common::hold(&mut world, Input::NONE, 30);
     shot(&world, "onward");
-    for (r, at, name) in [(1, [115.0, 70.0], "flats"), (2, [110.0, 75.0], "ridge")] {
+    for (r, at, name) in [
+        (1, [115.0, 70.0], "flats"),
+        (1, [118.0, 24.0], "chute_north"),
+        (2, [110.0, 75.0], "ridge"),
+        (2, [205.0, 95.0], "slot"),
+    ] {
         let mut carry = dino::Carry::new(&tuning);
         carry.region = r;
         carry.region_mut(r).found = true;

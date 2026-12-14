@@ -136,7 +136,7 @@ fn every_region_has_ground_a_hunt_can_use() {
                 .any(|s| pt(s.at).distance(pt(trap.at)) <= yd(t.squads.trap_range));
             assert!(reach, "{name}: no spot can spring the {}", trap.name);
             let zone = rect_of(trap.zone);
-            let under = v.floors().any(|f| f.overlaps(zone));
+            let under = v.floors().any(|f| f.overlaps(zone)) || v.on_floor(zone.center());
             assert!(under, "{name}: the {} falls on no corridor", trap.name);
         }
     }

@@ -646,12 +646,15 @@ patches = [
 look = "flats"
 width = 240.0
 height = 135.0
-floors = [[107.0, 20.0, 16.0, 60.0], [190.0, 90.0, 6.0, 7.0]]
+floors = [[190.0, 90.0, 6.0, 7.0]]
 rocks = [
-    [100.0, 20.0, 7.0, 60.0],
-    [123.0, 20.0, 7.0, 60.0],
     [150.0, 90.0, 40.0, 7.0],
     [196.0, 90.0, 40.0, 7.0],
+]
+# The chute: straight past the boulders and the pit, leaning east at its
+# north end and west at its mouth, so it winds as a cut through rock would.
+ravines = [
+    { path = [[122.0, -4.0], [120.0, 8.0], [115.0, 22.0], [115.0, 40.0], [115.0, 60.0], [114.0, 74.0], [109.0, 86.0]], floor = 16.0, wall = 7.0 },
 ]
 start = [30.0, 110.0]
 home = [6.0, 128.0]
@@ -739,12 +742,13 @@ patches = [
 look = "ridge"
 width = 240.0
 height = 135.0
-floors = [[30.0, 48.0, 150.0, 14.0], [208.0, 70.0, 8.0, 50.0]]
-rocks = [
-    [30.0, 40.0, 150.0, 8.0],
-    [30.0, 62.0, 150.0, 8.0],
-    [200.0, 70.0, 8.0, 50.0],
-    [216.0, 70.0, 8.0, 50.0],
+floors = []
+rocks = []
+# The canyon winds a little either side of the boulders, where it runs
+# straight; the slot jogs west and back between the deadfall and the pit.
+ravines = [
+    { path = [[28.0, 59.0], [46.0, 60.0], [66.0, 57.0], [86.0, 55.0], [102.0, 55.0], [118.0, 55.0], [136.0, 51.0], [156.0, 51.0], [172.0, 56.0], [182.0, 59.0]], floor = 14.0, wall = 8.0 },
+    { path = [[212.0, 68.0], [212.0, 80.0], [209.0, 91.0], [212.0, 101.0], [212.0, 112.0], [214.0, 122.0]], floor = 8.0, wall = 8.0 },
 ]
 start = [20.0, 110.0]
 home = [6.0, 128.0]
@@ -833,11 +837,12 @@ patches = [
 look = "basin"
 width = 240.0
 height = 135.0
-floors = [[140.0, 48.0, 70.0, 40.0]]
-rocks = [
-    [140.0, 40.0, 70.0, 8.0],
-    [140.0, 88.0, 70.0, 8.0],
-    [30.0, 62.0, 20.0, 14.0],
+floors = []
+rocks = [[30.0, 62.0, 20.0, 14.0]]
+# The basin's corridor swells and narrows as it runs east, its rims rising
+# and falling, instead of a box.
+ravines = [
+    { path = [[138.0, 68.0], [156.0, 65.0], [176.0, 67.0], [196.0, 70.0], [212.0, 67.0]], floor = 40.0, wall = 8.0 },
 ]
 start = [20.0, 120.0]
 home = [6.0, 128.0]

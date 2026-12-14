@@ -205,3 +205,64 @@ fn the_ravine_bends_and_bodies_pass() {
         }
     }
 }
+
+/// A winding ravine (Fern flats' chute) is one wall a side, never over its
+/// floor, and bodies walk its length both ways.
+#[test]
+fn a_winding_ravine_keeps_its_floor_and_bodies_pass() {
+    for t in regions() {
+        let v = &t.valley;
+        let s = shapes(v);
+        for r in &v.ravines {
+            let line = r.line();
+            assert!(line.len() > 20, "a ravine has a line");
+            let half = yd(r.floor) * 0.5;
+            let mut wall = 0;
+            for (p, n) in &line {
+                for k in [-0.95, -0.5, 0.0, 0.5, 0.95] {
+                    let q = *p + *n * (half * k);
+                    assert!(!s.inside(q), "rock on the floor at {q:?}");
+                }
+                for side in [-1.0f32, 1.0] {
+                    if s.inside(*p + *n * ((half + yd(r.wall) * 0.5) * side)) {
+                        wall += 1;
+                    }
+                }
+            }
+            assert!(
+                wall * 10 >= line.len() * 2 * 9,
+                "the walls stand along the floor ({wall} of {})",
+                line.len() * 2
+            );
+            let b = v.bounds();
+            let ways: Vec<Vec2> = line
+                .iter()
+                .step_by(6)
+                .map(|(p, _)| *p)
+                .filter(|p| b.contains(*p) && p.y > yd(2.0) && p.x > yd(2.0))
+                .collect();
+            walk(v, &ways);
+            walk(v, &ways.iter().rev().copied().collect::<Vec<_>>());
+        }
+    }
+}
+
+fn walk(v: &dino::valley::ValleyTuning, ways: &[Vec2]) {
+    let s = shapes(v);
+    let radius = yd(0.8);
+    let mut at = ways[0];
+    for goal in &ways[1..] {
+        for _ in 0..600 {
+            let to = *goal - at;
+            if to.length() < 1.0 {
+                break;
+            }
+            at = move_body(v, at, to.normalized() * to.length().min(1.5), radius);
+            assert!(!s.inside(at), "a body went into the rock at {at:?}");
+        }
+        assert!(
+            at.distance(*goal) < yd(1.0),
+            "stuck at {at:?} short of {goal:?}"
+        );
+    }
+}
