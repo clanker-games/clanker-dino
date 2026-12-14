@@ -872,8 +872,9 @@ pub fn draw(world: &World, view: Rect, d: &mut DrawList) {
     let g = ground(world);
     d.tiles(&g.map).tag("ground", 0);
     let near = Rect::new(view.x - 24.0, view.y - 24.0, view.w + 48.0, view.h + 48.0);
+    draw_mires(world, d);
     for (i, p) in g.props.iter().enumerate() {
-        if !near.contains(p.at) {
+        if !near.contains(p.at) || world.tuning.valley.in_mire(p.at) {
             continue;
         }
         d.ellipse(p.at + vec2(2.5, 3.0), p.shadow.x, p.shadow.y, Color::BLACK)
@@ -883,6 +884,135 @@ pub fn draw(world: &World, view: Rect, d: &mut DrawList) {
             .frame(p.frame)
             .tag("prop", i as u32);
     }
+}
+
+/// Tar pits: a dark pool with a soft rim, a gloss, and bubbles that swell
+/// and burst.
+fn draw_mires(world: &World, d: &mut DrawList) {
+    for (i, m) in world.tuning.valley.mires.iter().enumerate() {
+        let c = crate::pt([m[0], m[1]]);
+        let (rx, ry) = (crate::yd(m[2]), crate::yd(m[3]));
+        let tag = i as u32;
+        let seed = i as u32 * 31 + 5;
+        // Ground stained dark round the edge, then the sticky rim.
+        d.polygon(
+            &blob(c, rx + 7.0, ry + 5.0, seed, 0.16),
+            Color::hex(0x3a2a1e).with_alpha(120),
+        )
+        .tag("mire", tag);
+        d.polygon(
+            &blob(c, rx + 2.5, ry + 2.0, seed + 1, 0.12),
+            Color::hex(0x2e2118),
+        )
+        .tag("mire", tag);
+        // Little pools that have crept out from the main one.
+        for k in 0..3u32 {
+            let h = mix(seed * 13 + k);
+            let a = (h % 628) as f32 / 100.0;
+            let at = c + vec2(
+                engine::trig::cos(a) * rx * 0.95,
+                engine::trig::sin(a) * ry * 0.95,
+            );
+            let r = 3.0 + (h >> 12) as f32 % 4.0;
+            d.polygon(
+                &blob(at, r + 1.5, r * 0.7 + 1.0, h, 0.2),
+                Color::hex(0x2e2118),
+            )
+            .tag("mire", tag);
+            d.polygon(&blob(at, r, r * 0.7, h + 1, 0.2), Color::hex(0x1a130e))
+                .tag("mire", tag);
+        }
+        // The tar itself, warm black, darker toward the middle.
+        d.polygon(&blob(c, rx, ry, seed + 2, 0.1), Color::hex(0x1f1610))
+            .tag("mire", tag);
+        d.polygon(
+            &blob(
+                c + vec2(rx * 0.05, ry * 0.08),
+                rx * 0.72,
+                ry * 0.68,
+                seed + 3,
+                0.12,
+            ),
+            Color::hex(0x140e0a),
+        )
+        .tag("mire", tag);
+        // Sheen: the sky caught in long low streaks on the surface.
+        for (k, (fx, fy, fw)) in [(-0.3, -0.45, 0.45), (0.2, -0.2, 0.3), (-0.05, 0.35, 0.25)]
+            .into_iter()
+            .enumerate()
+        {
+            let from = c + vec2((fx - fw * 0.5) * rx, fy * ry);
+            let to = c + vec2((fx + fw * 0.5) * rx, fy * ry + 1.0);
+            let alpha = if k == 0 { 120 } else { 70 };
+            d.stroke(
+                &[from, (from + to) * 0.5 - vec2(0.0, 1.0), to],
+                1.5,
+                Color::hex(0x9a8f7e).with_alpha(alpha),
+            )
+            .tag("mire", tag);
+        }
+        // A rib cage half sunk at the edge: something big got stuck here.
+        if i == 0 {
+            let at = c + vec2(rx * 0.45, ry * 0.25);
+            for k in 0..4 {
+                let x = at.x + k as f32 * 4.0;
+                let rib = [
+                    vec2(x - 1.0, at.y + 3.0),
+                    vec2(x, at.y - 3.0),
+                    vec2(x + 2.5, at.y - 5.0),
+                ];
+                d.stroke(&rib, 1.5, Color::hex(0xd8ccb0))
+                    .tag("mire_bones", tag);
+            }
+            d.stroke(
+                &[at + vec2(-2.0, -2.0), at + vec2(15.0, -3.0)],
+                2.0,
+                Color::hex(0xc8bc9e),
+            )
+            .tag("mire_bones", tag);
+        }
+        for k in 0..4u32 {
+            // Each bubble has its own place and beat.
+            let h = mix(i as u32 * 7 + k);
+            let fx = ((h >> 8) % 1000) as f32 / 1000.0 - 0.5;
+            let fy = ((h >> 18) % 1000) as f32 / 1000.0 - 0.5;
+            let at = c + vec2(fx * rx * 1.1, fy * ry * 1.1);
+            let beat = 70 + h % 50;
+            let age = (world.tick + h % 97) % beat;
+            if age < 30 {
+                let r = 0.8 + age as f32 / 12.0;
+                d.circle(at, r, Color::hex(0x2a2018))
+                    .tag("mire_bubble", tag);
+                d.circle(
+                    at + vec2(-r * 0.35, -r * 0.35),
+                    (r * 0.35).max(0.6),
+                    Color::hex(0x8a806e).with_alpha(150),
+                )
+                .tag("mire_bubble", tag);
+            }
+        }
+    }
+}
+
+fn mix(n: u32) -> u32 {
+    n.wrapping_mul(2_654_435_761) ^ (n >> 7)
+}
+
+/// An uneven ellipse: its edge wanders in and out by up to `wobble` of its size.
+fn blob(c: Vec2, rx: f32, ry: f32, seed: u32, wobble: f32) -> Vec<Vec2> {
+    let count = ((rx.max(ry) * 0.8) as usize).clamp(14, 64);
+    let h = mix(seed);
+    let (p1, p2) = ((h % 628) as f32 / 100.0, ((h >> 10) % 628) as f32 / 100.0);
+    (0..count)
+        .map(|n| {
+            let a = n as f32 / count as f32 * std::f32::consts::TAU;
+            let w = 1.0
+                + wobble
+                    * (0.6 * engine::trig::sin(a * 3.0 + p1)
+                        + 0.4 * engine::trig::sin(a * 5.0 + p2));
+            c + vec2(engine::trig::cos(a) * rx * w, engine::trig::sin(a) * ry * w)
+        })
+        .collect()
 }
 
 /// The village's ground: grass, the earth trodden bare round the fire, paths

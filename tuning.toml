@@ -845,6 +845,10 @@ home = [6.0, 128.0]
 pasture = [70.0, 40.0]
 pasture_radius = 22.0
 den = [200.0, 68.0]
+# UX pass: tar. One under the rockslide's west end, so a tyrant led through
+# it comes slowly under the rocks; one on the south flat. The hunter is slow
+# in it too.
+mires = [[170.0, 62.0, 7.0, 4.0], [98.0, 112.0, 9.0, 5.0]]
 
 # A rockslide on the corridor's north rim: the biggest trap, and it takes a
 # crew of four, so a squad needs the Spear drill to spring it.

@@ -35,7 +35,14 @@ pub struct ValleyTuning {
     /// `rocks`, which stay rects.
     #[serde(default)]
     pub ravines: Vec<Ravine>,
+    /// Tar: ellipses, `[x, y, half-width, half-height]` in yards, where
+    /// anything that walks goes at `MIRE` of its pace (UX pass).
+    #[serde(default)]
+    pub mires: Vec<[f32; 4]>,
 }
+
+/// The part of its pace a body keeps in tar.
+pub const MIRE: f32 = 0.45;
 
 /// A ravine that winds: its floor follows a smooth curve through `path`, in
 /// yards, `floor` yards wide, with a wall `wall` yards thick on each side.
@@ -156,6 +163,15 @@ impl ValleyTuning {
         pt(self.home)
     }
 
+    /// Is `p` in tar?
+    pub fn in_mire(&self, p: Vec2) -> bool {
+        self.mires.iter().any(|m| {
+            let d = p - pt([m[0], m[1]]);
+            let (x, y) = (d.x / crate::yd(m[2]), d.y / crate::yd(m[3]));
+            x * x + y * y <= 1.0
+        })
+    }
+
     pub fn pasture(&self) -> Vec2 {
         pt(self.pasture)
     }
@@ -167,9 +183,14 @@ pub fn blocked(valley: &ValleyTuning, p: Vec2, radius: f32) -> bool {
     crate::terrain::shapes(valley).blocked(p, radius)
 }
 
-/// Moves a round body by `delta` and keeps it inside the valley. A body that
-/// meets rock slides along its worn edge, or failing that along an axis.
+/// Moves a round body by `delta` and keeps it inside the valley; in tar it
+/// goes at `MIRE` of that. A body that meets rock slides along its worn edge, or failing that along an axis.
 pub fn move_body(valley: &ValleyTuning, pos: Vec2, delta: Vec2, radius: f32) -> Vec2 {
+    let delta = if valley.in_mire(pos) {
+        delta * MIRE
+    } else {
+        delta
+    };
     let shapes = crate::terrain::shapes(valley);
     let free = |p: Vec2| !shapes.blocked(p, radius);
     let to = pos + delta;

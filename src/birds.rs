@@ -60,7 +60,7 @@ pub fn spawn(world: &mut World, seed: u64) {
             yd(8.0) + rng.f32() * (size.x - yd(16.0)),
             yd(8.0) + rng.f32() * (size.y - yd(16.0)),
         );
-        if at.distance(start) < yd(25.0) || valley::blocked(v, at, yd(3.0)) {
+        if at.distance(start) < yd(25.0) || valley::blocked(v, at, yd(3.0)) || v.in_mire(at) {
             continue;
         }
         let n = 3 + rng.u32() % (FLOCK_SIZE - 2);
@@ -138,7 +138,11 @@ pub fn step(world: &mut World) {
         if b.air > 0 {
             b.air -= 1;
             b.z = (b.z + 40.0 * DT).min(HIGH);
-            if b.air == 0 && (valley::blocked(v, b.pos, yd(1.0)) || !bounds.contains(b.pos)) {
+            if b.air == 0
+                && (valley::blocked(v, b.pos, yd(1.0))
+                    || v.in_mire(b.pos)
+                    || !bounds.contains(b.pos))
+            {
                 // Nowhere to come down yet: a little longer up.
                 b.air = crate::steps(0.5);
             }

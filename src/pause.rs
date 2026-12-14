@@ -32,6 +32,9 @@ pub fn lines(world: &World) -> Vec<String> {
         };
         out.push(format!("{}: {what}", region.name));
     }
+    if !world.tuning.valley.mires.is_empty() {
+        out.push("Tar slows anyone in it, dinosaurs too".to_string());
+    }
     out.push(String::new());
     out.extend(HUNT_KEYS.iter().map(|k| (*k).to_string()));
     out.push(String::new());
