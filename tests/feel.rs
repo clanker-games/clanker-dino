@@ -150,3 +150,71 @@ fn running_and_dodging_kick_up_dust_but_walking_does_not() {
     common::step(&mut world, Input { b: true, ..walk });
     assert_eq!(world.feel.bursts.len(), 1, "a dodge kicks dust");
 }
+
+#[test]
+fn the_tyrant_roars_once_when_it_first_comes_for_someone() {
+    let tuning = dino::Tuning::default();
+    let mut carry = dino::Carry::new(&tuning);
+    let last = tuning.regions.len() - 1;
+    for n in 0..=last {
+        carry.region_mut(n).found = true;
+    }
+    for n in 0..last {
+        carry.region_mut(n).done = true;
+    }
+    carry.region = last;
+    let mut world = World::begin(1, tuning.clone(), carry, None, "village");
+    world.tuning.enter(last);
+    world.start_hunt(&mut Vec::new());
+    let t = world
+        .dinos
+        .iter()
+        .position(|d| d.species == dino::dinos::Species::Tyrant)
+        .expect("a tyrant");
+    // Grazing: no roar.
+    common::hold(&mut world, Input::NONE, 5);
+    assert!(world.feel.roared.is_empty());
+    world.dinos[t].state = State::Chase;
+    common::step(&mut world, Input::NONE);
+    let id = world.dinos[t].id;
+    assert_eq!(world.feel.roared, vec![id]);
+    assert!(world.feel.shake > 0);
+    let bursts = world.feel.bursts.len();
+    common::hold(&mut world, Input::NONE, 3);
+    assert_eq!(world.feel.roared, vec![id], "one roar a hunt");
+    assert!(world.feel.bursts.len() <= bursts + 1);
+}
+
+/// The roar, a few steps in, written to `out/ux/after/tyrant_roar.png`.
+#[test]
+#[ignore]
+fn roar_shot() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("out/ux/after");
+    std::fs::create_dir_all(&dir).expect("out/ux/after");
+    let tuning = dino::Tuning::default();
+    let mut carry = dino::Carry::new(&tuning);
+    let last = tuning.regions.len() - 1;
+    for n in 0..=last {
+        carry.region_mut(n).found = true;
+    }
+    for n in 0..last {
+        carry.region_mut(n).done = true;
+    }
+    carry.region = last;
+    let mut world = World::begin(1, tuning.clone(), carry, None, "village");
+    world.tuning.enter(last);
+    world.start_hunt(&mut Vec::new());
+    let t = world
+        .dinos
+        .iter()
+        .position(|d| d.species == dino::dinos::Species::Tyrant)
+        .expect("a tyrant");
+    world.player.pos = world.dinos[t].pos - vec2(yd(26.0), 0.0);
+    common::hold(&mut world, Input::NONE, 40);
+    world.dinos[t].state = State::Chase;
+    common::hold(&mut world, Input::NONE, 10);
+    render(&world, Overlay::Off)
+        .to_image()
+        .write_png(dir.join("tyrant_roar.png"), 2)
+        .expect("a png");
+}

@@ -21,6 +21,10 @@ pub struct Feel {
     pub shake_size: u32,
     /// Dinosaurs lit up by a wound: their id and the steps left.
     pub flashes: Vec<(u32, u32)>,
+    /// Tyrants that have roared this hunt, by id: one roar each, when it
+    /// first comes for someone.
+    #[serde(default)]
+    pub roared: Vec<u32>,
 }
 
 /// Steps a wounded dinosaur stays lit.
@@ -83,6 +87,19 @@ const PUFF: Emitter = Emitter {
     gravity: -6.0,
     size: 2.5,
     color: Color::rgba(0xb3, 0xa0, 0x7e, 140),
+    fade: true,
+};
+
+/// The tyrant's roar: dust blown out all round from where it stands.
+const ROAR: Emitter = Emitter {
+    count: 72,
+    life: 34,
+    speed: 150.0,
+    angle: 0.0,
+    spread: std::f32::consts::TAU,
+    gravity: 0.0,
+    size: 3.5,
+    color: Color::rgba(0xc8, 0xb4, 0x8c, 150),
     fade: true,
 };
 
@@ -194,6 +211,19 @@ pub fn react(world: &mut World, events: &[Event]) {
                 feel.burst(KICK, p.pos - p.dodge_way * 3.0 + vec2(0.0, 2.0), tick);
             }
             _ => {}
+        }
+    }
+    // A tyrant roars the first time it comes for someone: dust blown out
+    // round it and a long shake.
+    for d in &world.dinos {
+        if d.species == crate::dinos::Species::Tyrant
+            && d.alive()
+            && matches!(d.state, State::Chase | State::Telegraph)
+            && !feel.roared.contains(&d.id)
+        {
+            feel.roared.push(d.id);
+            feel.burst(ROAR, d.pos, tick);
+            feel.shake(2, 0.8);
         }
     }
     // A hunter running kicks up a little dust at the heels.
