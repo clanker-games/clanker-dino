@@ -51,8 +51,37 @@ fn the_pause_lists_the_hunts_keys_and_the_way_out() {
     assert!(36.0 + rows * 11.0 + 20.0 <= pause::PANEL.h, "{rows} rows");
     for l in &lines {
         let w = engine::buttons::shown_len(l) as f32 * 8.0;
-        assert!(w + 28.0 <= pause::PANEL.w, "{l}");
+        // Clear of the map beside them.
+        assert!(pause::PANEL.x + 14.0 + w + 6.0 <= pause::MAP_AT.x, "{l}");
     }
+}
+
+#[test]
+fn the_pause_map_shows_you_and_your_squads_but_no_dinosaurs() {
+    let mut world = common::world("ravine");
+    common::hold(&mut world, Input::NONE, 10);
+    common::step(&mut world, start());
+    let mut d = DrawList::new();
+    world.draw(&mut d);
+    let at = pause::on_map(world.player.pos);
+    assert!(d.tagged("pause_map_you").all(|c| match &c.op {
+        Op::Circle { center, .. } => center.distance(at) < 0.01,
+        _ => false,
+    }));
+    assert_eq!(d.tagged("pause_map_you").count(), 2);
+    let members: usize = world.squads.iter().map(|s| s.on_field().count()).sum();
+    assert!(members > 0);
+    assert_eq!(d.tagged("pause_map_squad").count(), members);
+    // The whole valley fits in the panel.
+    let v = world.tuning.valley.bounds();
+    let corner = pause::on_map(vec2(v.w, v.h));
+    assert!(corner.x <= pause::PANEL.x + pause::PANEL.w - 8.0);
+    assert!(corner.y <= pause::PANEL.y + pause::PANEL.h - 24.0);
+    assert!(
+        d.tagged("dino").next().is_some(),
+        "the hunt still drawn under it"
+    );
+    assert!(d.tagged("pause_map_dino").next().is_none());
 }
 
 #[test]
