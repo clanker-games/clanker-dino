@@ -165,45 +165,30 @@ fn the_village_has_its_paths_and_woods() {
     assert!(g.props.iter().all(|p| p.at.distance(fire) > yd(15.0)));
 }
 
-/// The first ravine bends south past the boulders, in steps the worn rock
-/// rounds off; a body walking down its middle gets through to the far end,
-/// and back.
+/// The first ravine is a winding one, straight past the boulders and bending
+/// south at its far end, over the straight floor the first hunt's lessons
+/// point into; a body walks it end to end both ways (with every winding
+/// ravine, below).
 #[test]
 fn the_ravine_bends_and_bodies_pass() {
     let t = regions().into_iter().next().unwrap();
     let v = &t.valley;
     let s = shapes(v);
-    let ravine: Vec<Rect> = v.floors().filter(|f| f.x >= yd(110.0)).collect();
-    assert!(ravine.len() >= 3, "the ravine is in steps");
-    let ends = (ravine[0].y, ravine.last().unwrap().y);
-    assert!(
-        ends.1 >= ends.0 + yd(4.0),
-        "the far end is south of the near"
-    );
-    let radius = yd(0.8);
-    let mut ways: Vec<Vec2> = ravine.iter().map(|f| f.center()).collect();
-    ways.insert(0, vec2(ravine[0].x + yd(2.0), ravine[0].center().y));
-    ways.push(vec2(
-        ravine.last().unwrap().right() - yd(1.0),
-        ravine.last().unwrap().center().y,
-    ));
-    for pass in [ways.clone(), ways.iter().rev().copied().collect()] {
-        let mut at = pass[0];
-        for goal in &pass[1..] {
-            for _ in 0..600 {
-                let to = *goal - at;
-                if to.length() < 1.0 {
-                    break;
-                }
-                at = move_body(v, at, to.normalized() * to.length().min(1.5), radius);
-                assert!(!s.inside(at), "a body went into the rock at {at:?}");
-            }
-            assert!(
-                at.distance(*goal) < yd(1.0),
-                "stuck at {at:?} short of {goal:?}"
-            );
-        }
+    let r = v.ravines.first().expect("the first region has its ravine");
+    let (first, last) = (r.path[0], *r.path.last().unwrap());
+    assert!(last[1] >= first[1] + 4.0, "the far end is south of the near");
+    let straight = v.floors().next().expect("the straight floor");
+    for k in 0..=10 {
+        let p = vec2(
+            straight.x + straight.w * k as f32 / 10.0,
+            straight.center().y,
+        );
+        assert!(r.on_floor(p), "the straight floor lies in the ravine at {p:?}");
+        assert!(!s.inside(p), "rock on the straight floor at {p:?}");
     }
+    let ways: Vec<Vec2> = r.line().iter().step_by(6).map(|(p, _)| *p).collect();
+    walk(v, &ways);
+    walk(v, &ways.iter().rev().copied().collect::<Vec<_>>());
 }
 
 /// A winding ravine (Fern flats' chute) is one wall a side, never over its

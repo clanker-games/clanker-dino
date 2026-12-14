@@ -87,30 +87,22 @@ follow = 0.2
 [valley]
 width = 240.0
 height = 135.0
-# Ground worn bare: the ravine's floor and the gap's.
-# The ravine runs straight past the boulders, then bends south in steps the
-# worn rock rounds off.
+# Ground worn bare: the ravine's straight floor, which the first hunt's
+# lessons point into (src/intro.rs), and the gap's.
 floors = [
     [118.0, 60.0, 56.0, 12.0],
-    [172.0, 62.0, 10.0, 12.0],
-    [180.0, 64.0, 10.0, 12.0],
-    [188.0, 66.0, 10.0, 12.0],
     [50.0, 15.0, 6.0, 9.0],
 ]
-# Rock nobody walks through: the ravine's north and south walls, the wall
-# north of the pasture with its gap at x 50 to 56, then the walls' pieces
-# along the bend.
+# Rock nobody walks through: the wall north of the pasture, with its gap at
+# x 50 to 56.
 rocks = [
-    [118.0, 53.0, 56.0, 7.0],
-    [118.0, 72.0, 54.0, 7.0],
     [22.0, 16.0, 28.0, 7.0],
     [56.0, 16.0, 28.0, 7.0],
-    [174.0, 55.0, 8.0, 7.0],
-    [182.0, 57.0, 8.0, 7.0],
-    [190.0, 59.0, 8.0, 7.0],
-    [172.0, 74.0, 8.0, 7.0],
-    [180.0, 76.0, 8.0, 7.0],
-    [188.0, 78.0, 10.0, 7.0],
+]
+# The ravine: one wall a side, worn smooth (src/terrain.rs), straight past
+# the boulders and bending south-east at its far end.
+ravines = [
+    { path = [[114.0, 66.0], [132.0, 66.0], [150.0, 66.0], [166.0, 66.0], [178.0, 67.5], [188.0, 70.5], [200.0, 73.0]], floor = 12.0, wall = 7.0 },
 ]
 # Where the player starts the hunt, and where a squad that flees runs to.
 start = [40.0, 110.0]
