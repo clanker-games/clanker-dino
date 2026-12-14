@@ -21,6 +21,55 @@ const HUNT_LIMIT: u32 = 60 * 240;
 /// Steps the walk home, or to the trail on, may take before it is stuck.
 const WALK_LIMIT: u32 = 60 * 90;
 
+/// How well the bot dodges. The plain bot sees every lunge at once and always
+/// steps aside; a person sees it a moment late and now and then not at all.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Skill {
+    /// Steps into a telegraph before the bot starts to dodge.
+    pub react: u32,
+    /// Of every hundred telegraphs, how many the bot misses.
+    pub miss: u32,
+}
+
+/// What the bot has seen of each telegraph so far: per dinosaur, steps
+/// since its telegraph began and how many it has made.
+#[derive(Default)]
+struct Reflex {
+    skill: Skill,
+    /// Differs per hunt, so a hunt played again is not missed the same way.
+    salt: u32,
+    seen: std::collections::BTreeMap<u32, (u32, u32)>,
+}
+
+impl Reflex {
+    /// Does the bot dodge `dino`'s telegraph this step?
+    fn dodges(&mut self, dino: &dino::dinos::Dino) -> bool {
+        let e = self.seen.entry(dino.id).or_insert((0, 0));
+        if e.0 == 0 {
+            e.1 += 1;
+        }
+        e.0 += 1;
+        let roll = (dino.id.wrapping_mul(2_654_435_761)
+            ^ e.1.wrapping_mul(40_503)
+            ^ self.salt.wrapping_mul(97_531))
+        .wrapping_mul(2_246_822_519)
+            >> 7;
+        let roll = roll % 100;
+        e.0 > self.skill.react && roll >= self.skill.miss
+    }
+
+    /// Forgets the telegraphs that have ended.
+    fn settle(&mut self, world: &World) {
+        for d in &world.dinos {
+            if d.state != State::Telegraph
+                && let Some(e) = self.seen.get_mut(&d.id)
+            {
+                e.0 = 0;
+            }
+        }
+    }
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct Tally {
     /// Per region: hunts, wins, losses, hunts given up.
@@ -147,8 +196,13 @@ fn press(world: &mut World, input: Input) -> Vec<Event> {
 
 /// One hunt, from its first step until it is over or the hunter is back in
 /// the village; the events of every step.
-fn hunt(world: &mut World, tally: &mut Tally, horn: bool) -> Vec<Event> {
+fn hunt(world: &mut World, tally: &mut Tally, horn: bool, skill: Skill) -> Vec<Event> {
     let mut steer = Steer::new(world);
+    let mut reflex = Reflex {
+        skill,
+        salt: world.carry.hunts,
+        ..Reflex::default()
+    };
     let mut all = Vec::new();
     let start_region = world.carry.region;
     let mut n = 0u32;
@@ -185,7 +239,8 @@ fn hunt(world: &mut World, tally: &mut Tally, horn: bool) -> Vec<Event> {
             let home = world.tuning.valley.home();
             steer.toward(world, home)
         } else {
-            fight(world, &mut steer, &mut goal_was, n, horn)
+            reflex.settle(world);
+            fight(world, &mut steer, &mut goal_was, n, horn, &mut reflex)
         };
         if std::env::var("TRACE").is_ok() && n.is_multiple_of(120) {
             let q = world.quarry();
@@ -205,6 +260,23 @@ fn hunt(world: &mut World, tally: &mut Tally, horn: bool) -> Vec<Event> {
             );
         }
         let ev = common::step(world, input);
+        if std::env::var("HURTS").is_ok() {
+            for e in &ev {
+                if let Event::PlayerHurt { harm, health } = e {
+                    let me = world.player.pos;
+                    let near = world
+                        .dinos
+                        .iter()
+                        .filter(|d| d.alive())
+                        .min_by(|a, b| a.pos.distance(me).total_cmp(&b.pos.distance(me)))
+                        .map(|d| (d.species, d.state, d.pos.distance(me) / yd(1.0)));
+                    eprintln!(
+                        "r{} {n} hurt {harm} -> {health} nearest {near:?}",
+                        world.carry.region
+                    );
+                }
+            }
+        }
         if std::env::var("WOUNDS").is_ok() {
             for e in &ev {
                 match e {
@@ -235,6 +307,7 @@ fn fight(
     goal_was: &mut Option<Vec2>,
     n: u32,
     horn: bool,
+    reflex: &mut Reflex,
 ) -> Input {
     let me = world.player.pos;
     let onward = dino::regions::onward(world);
@@ -298,9 +371,18 @@ fn fight(
             && x.target == Some(Target::Player)
             && x.state == State::Telegraph
             && x.pos.distance(me) < yd(12.0)
-    }) {
-        let side = x.lunge.perpendicular();
-        input.b = true;
+    }) && reflex.dodges(x)
+    {
+        // A swing all round has no line to step off: out of its ring at a run.
+        // A lunge or a charge: a dodge off its line.
+        let swing = world.row(x.species).lunge_speed <= 0.0;
+        let side = if swing {
+            (me - x.pos).normalized()
+        } else {
+            x.lunge.perpendicular()
+        };
+        input.a = swing;
+        input.b = !swing;
         input.up = side.y < 0.0;
         input.down = side.y > 0.0;
         input.left = side.x < 0.0;
@@ -349,6 +431,11 @@ fn at_home(world: &mut World) {
 /// played. Without `horn` it never calls the squads, and hunts with spears
 /// and nets alone, as a player who has not found the horn would.
 pub fn play(seed: u64, hunts: u32, horn: bool) -> (World, Tally) {
+    play_as(seed, hunts, horn, Skill::default())
+}
+
+/// [`play`], dodging with `skill`.
+pub fn play_as(seed: u64, hunts: u32, horn: bool, skill: Skill) -> (World, Tally) {
     let tuning = Tuning::default();
     let carry = Carry::new_game(&tuning);
     let mut world = World::begin(seed, tuning, carry, None, "village");
@@ -372,7 +459,7 @@ pub fn play(seed: u64, hunts: u32, horn: bool) -> (World, Tally) {
         loop {
             let region = world.carry.region;
             let before = world.carry.regions.get(region).is_some_and(|c| c.done);
-            let events = hunt(&mut world, &mut tally, horn);
+            let events = hunt(&mut world, &mut tally, horn, skill);
             let row = &mut tally.hunts[region];
             row[0] += 1;
             if events.iter().any(|e| matches!(e, Event::HuntWon)) {
@@ -450,5 +537,30 @@ fn campaign() {
             tally.steps as f64 / 3600.0,
             tally.stuck
         );
+    }
+}
+
+/// The numbers again for a bot that dodges like a person: a moment late and
+/// sometimes not at all. `cargo test --release --test campaign -- --ignored
+/// --nocapture person`.
+#[test]
+#[ignore]
+fn campaign_as_a_person() {
+    let only: Option<u64> = std::env::var("SEED").ok().and_then(|s| s.parse().ok());
+    for (react, miss) in [(12, 15), (18, 30)] {
+        let skill = Skill { react, miss };
+        for seed in (1..=6).filter(|s| only.is_none_or(|o| o == *s)) {
+            let (world, tally) = play_as(seed, 60, true, skill);
+            println!(
+                "react {react} miss {miss}% seed {seed}: done {:?}, per region [hunts, won, lost, gave up] {:?}, \
+                 fallen {}, at home {}, {:.0} minutes, stuck {:?}",
+                tally.done,
+                tally.hunts,
+                tally.fallen,
+                world.carry.population,
+                tally.steps as f64 / 3600.0,
+                tally.stuck
+            );
+        }
     }
 }

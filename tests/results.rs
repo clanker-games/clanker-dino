@@ -186,3 +186,38 @@ fn results_shots() {
         .write_png(before.join("results_lost.png"), 2)
         .expect("a png");
 }
+
+#[test]
+fn hit_twice_by_a_tail_swing_the_tip_says_to_run_clear() {
+    let tuning = dino::Tuning::default();
+    let mut carry = dino::Carry::new(&tuning);
+    carry.intro = false;
+    let ridge = tuning
+        .regions
+        .iter()
+        .position(|r| r.quarry == Species::Clubtail)
+        .expect("a clubtail region");
+    for n in 0..=ridge {
+        carry.region_mut(n).found = true;
+    }
+    for n in 0..ridge {
+        carry.region_mut(n).done = true;
+    }
+    carry.region = ridge;
+    let mut world = World::begin(1, tuning, carry, None, "village");
+    world.tuning.enter(ridge);
+    world.start_hunt(&mut Vec::new());
+    assert_eq!(world.quarry(), Species::Clubtail);
+    world.tally.hits = 2;
+    world.player.health = 0;
+    world.player.down = true;
+    until_over(&mut world);
+    let r = world.results.clone().expect("results");
+    assert_eq!(
+        r.tip.as_deref(),
+        Some("When the clubtail sets its feet, run clear of its tail")
+    );
+    for line in results::lines(&r) {
+        assert!(line.len() <= WIDTH, "{line}");
+    }
+}
