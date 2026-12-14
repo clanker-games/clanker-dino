@@ -92,3 +92,78 @@ fn villagers_are_the_same_for_the_same_tick() {
     let world = common::world("village");
     assert_eq!(at_tick(&world, 1234), at_tick(&world, 1234));
 }
+
+#[test]
+fn villagers_work_the_bench_read_the_board_and_bring_wood() {
+    use dino::player::pose;
+    use villagers::Job;
+    let world = common::world("village");
+    let ways = villagers::ways(&world.tuning.village);
+    let mut jobs_seen = std::collections::BTreeSet::new();
+    for (n, way) in ways.iter().enumerate() {
+        let at_it = (way.out - way.fire).angle();
+        let mut poses = std::collections::BTreeSet::new();
+        let (mut wood_in, mut wood_out) = (false, false);
+        for tick in 0..60 * 60 {
+            let (p, face, moving, _) = villagers::at(*way, n, tick);
+            let (looks_face, looks_pose, wood) = villagers::looks(*way, n, tick);
+            if moving {
+                assert_eq!(looks_pose, pose::WALK);
+                let to_fire = (way.fire - way.out).angle();
+                if wood {
+                    assert!((face - to_fire).abs() < 0.01, "wood only to the fire");
+                    wood_in = true;
+                }
+                wood_out |= wood && (face - to_fire).abs() > 0.01;
+                continue;
+            }
+            assert!(!wood, "wood only while walking");
+            if p == way.out && way.job != Job::Door {
+                assert!((looks_face - at_it).abs() < 1e-4, "faces its station");
+                poses.insert(looks_pose);
+            }
+        }
+        jobs_seen.insert(format!("{:?}", way.job));
+        match way.job {
+            Job::Bench => assert_eq!(
+                poses,
+                [pose::STAND, pose::THRUST].into_iter().collect(),
+                "works the bench"
+            ),
+            Job::Board => assert_eq!(poses, [pose::STAND].into_iter().collect()),
+            Job::Door => assert_eq!(wood_in, n % 2 == 1, "every other one brings wood"),
+        }
+        assert!(!wood_out, "no wood on the way back");
+    }
+    assert_eq!(jobs_seen.len(), 3, "doors, the board and the bench");
+}
+
+/// A picture of the village at work, written to `out/ux/after/`. Ignored by
+/// `cargo test`; run with `cargo test --test villagers -- --ignored`.
+#[test]
+#[ignore]
+fn shot() {
+    use villagers::Job;
+    let mut world = common::world("village");
+    world.carry.population = 40;
+    let ways = villagers::ways(&world.tuning.village);
+    // A tick with wood on the way to the fire and the bench mid-stroke.
+    let tick = (0..60 * 120)
+        .find(|&t| {
+            let n = villagers::count(&world);
+            let wood = (0..n).any(|i| villagers::looks(ways[i], i, t).2);
+            let stroke = (0..n).any(|i| {
+                ways[i].job == Job::Bench
+                    && villagers::looks(ways[i], i, t).1 == dino::player::pose::THRUST
+            });
+            wood && stroke
+        })
+        .expect("a busy tick");
+    world.tick = tick;
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("out/ux/after");
+    std::fs::create_dir_all(&dir).expect("out/ux/after");
+    render(&world, Overlay::Off)
+        .to_image()
+        .write_png(dir.join("village_at_work.png"), 2)
+        .expect("a png");
+}

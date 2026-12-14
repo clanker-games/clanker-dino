@@ -176,14 +176,20 @@ fn the_ravine_bends_and_bodies_pass() {
     let s = shapes(v);
     let r = v.ravines.first().expect("the first region has its ravine");
     let (first, last) = (r.path[0], *r.path.last().unwrap());
-    assert!(last[1] >= first[1] + 4.0, "the far end is south of the near");
+    assert!(
+        last[1] >= first[1] + 4.0,
+        "the far end is south of the near"
+    );
     let straight = v.floors().next().expect("the straight floor");
     for k in 0..=10 {
         let p = vec2(
             straight.x + straight.w * k as f32 / 10.0,
             straight.center().y,
         );
-        assert!(r.on_floor(p), "the straight floor lies in the ravine at {p:?}");
+        assert!(
+            r.on_floor(p),
+            "the straight floor lies in the ravine at {p:?}"
+        );
         assert!(!s.inside(p), "rock on the straight floor at {p:?}");
     }
     let ways: Vec<Vec2> = r.line().iter().step_by(6).map(|(p, _)| *p).collect();
