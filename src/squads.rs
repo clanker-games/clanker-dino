@@ -797,6 +797,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
             if m.spears > 0 {
                 person = person.hold("held_spear", 0, "hand");
             }
+            if m.spears > 1 {
+                person = person.hold("slung_spear", 0, "back");
+            }
             person.tag("member", id);
         }
         let Some(head) = squad.center() else { continue };

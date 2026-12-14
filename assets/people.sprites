@@ -6,693 +6,701 @@
 # of a person who is down has neither, so they hold nothing (A153).
 
 sprite person_player
-png people.png 0 0 26 28 128
-origin 13 16
-point hand 0 14 12 0
-point back 0 11 8 110 behind
-point hand 1 14 11 0
-point back 1 11 8 110 behind
-point hand 2 15 12 0
-point back 2 11 8 110 behind
-point hand 3 14 11 0
-point back 3 11 8 110 behind
-point hand 4 14 12 0
-point back 4 11 8 110 behind
-point hand 5 17 10 0
-point back 5 11 8 110 behind
-point hand 6 11 7 -13
-point back 6 11 8 110 behind
-point hand 8 13 12 23
-point back 8 11 7 135 behind
-point hand 9 13 12 23
-point back 9 11 7 135 behind
-point hand 10 14 12 23
-point back 10 11 7 135 behind
-point hand 11 13 12 23
-point back 11 11 7 135 behind
-point hand 12 13 12 23
-point back 12 11 7 135 behind
-point hand 13 16 11 23
-point back 13 11 7 135 behind
-point hand 14 10 7 9
-point back 14 11 7 135 behind
-point hand 16 12 12 45
-point back 16 11 7 158 behind
-point hand 17 12 12 45
-point back 17 11 6 158 behind
-point hand 18 13 13 45
-point back 18 11 7 158 behind
-point hand 19 12 12 45
-point back 19 11 6 158 behind
-point hand 20 12 12 45
-point back 20 11 7 158 behind
-point hand 21 15 12 45
-point back 21 11 7 158 behind
-point hand 22 10 6 34
-point back 22 11 7 158 behind
-point hand 24 11 12 68
-point back 24 12 6 -179 behind
-point hand 25 11 12 68
-point back 25 12 6 -179 behind
-point hand 26 11 12 68
-point back 26 12 6 -179 behind
-point hand 27 11 12 68
-point back 27 12 6 -179 behind
-point hand 28 11 11 68
-point back 28 12 6 -179 behind
-point hand 29 13 13 68
-point back 29 12 6 -179 behind
-point hand 30 10 5 61 behind
-point back 30 12 6 -179 behind
-point hand 32 10 11 90
-point back 32 12 6 -157 behind
-point hand 33 10 11 90
-point back 33 12 6 -157 behind
-point hand 34 10 12 90
-point back 34 12 6 -157 behind
-point hand 35 10 11 90
-point back 35 12 6 -157 behind
-point hand 36 10 10 90
-point back 36 12 6 -157 behind
-point hand 37 11 13 90
-point back 37 12 6 -157 behind
-point hand 38 11 4 90 behind
-point back 38 12 6 -157 behind
-point hand 40 10 10 112
-point back 40 13 6 -135 behind
-point hand 41 10 10 112
-point back 41 13 6 -135 behind
-point hand 42 10 11 112
-point back 42 13 6 -135 behind
-point hand 43 10 10 112
-point back 43 13 6 -135 behind
-point hand 44 10 10 112
-point back 44 13 6 -135 behind
-point hand 45 10 12 112
-point back 45 13 6 -135 behind
-point hand 46 11 3 119 behind
-point back 46 13 6 -135 behind
-point hand 48 10 9 135
-point back 48 13 6 -114 behind
-point hand 49 10 9 135
-point back 49 13 6 -114 behind
-point hand 50 9 9 135
-point back 50 13 6 -114 behind
-point hand 51 10 9 135
-point back 51 13 6 -114 behind
-point hand 52 10 9 135 behind
-point back 52 13 6 -114 behind
-point hand 53 9 11 135
-point back 53 13 6 -114 behind
-point hand 54 12 3 146 behind
-point back 54 13 6 -114 behind
-point hand 56 10 8 158 behind
-point back 56 14 7 -94 behind
-point hand 57 10 8 158 behind
-point back 57 14 6 -94 behind
-point hand 58 10 8 158 behind
-point back 58 14 7 -94 behind
-point hand 59 10 8 158 behind
-point back 59 14 6 -94 behind
-point hand 60 11 8 158 behind
-point back 60 14 7 -94 behind
-point hand 61 8 9 158
-point back 61 14 7 -94 behind
-point hand 62 13 3 171 behind
-point back 62 14 7 -94 behind
-point hand 64 11 7 180 behind
-point back 64 14 7 -73 behind
-point hand 65 11 7 180 behind
-point back 65 14 7 -73 behind
-point hand 66 10 7 180 behind
-point back 66 14 7 -73 behind
-point hand 67 11 7 180 behind
-point back 67 14 7 -73 behind
-point hand 68 11 7 180 behind
-point back 68 14 7 -73 behind
-point hand 69 9 8 180 behind
-point back 69 14 7 -73 behind
-point hand 70 14 4 -167 behind
-point back 70 14 7 -73 behind
-point hand 72 12 7 -158 behind
-point back 72 14 8 -52 behind
-point hand 73 12 7 -158 behind
-point back 73 14 8 -52 behind
-point hand 74 11 7 -158 behind
-point back 74 14 8 -52 behind
-point hand 75 12 7 -158 behind
-point back 75 14 8 -52 behind
-point hand 76 12 7 -158 behind
-point back 76 14 8 -52 behind
-point hand 77 9 6 -158 behind
-point back 77 14 8 -52 behind
-point hand 78 15 4 -146 behind
-point back 78 14 8 -52 behind
-point hand 80 13 7 -135 behind
-point back 80 14 8 -31
-point hand 81 13 7 -135 behind
-point back 81 14 8 -31
-point hand 82 12 6 -135 behind
-point back 82 14 8 -31
-point hand 83 13 7 -135 behind
-point back 83 14 8 -31
-point hand 84 13 7 -135 behind
-point back 84 14 8 -31
-point hand 85 10 5 -135 behind
-point back 85 14 8 -31
-point hand 86 15 5 -127
-point back 86 14 8 -31
-point hand 88 14 7 -113 behind
-point back 88 13 9 -9
-point hand 89 14 7 -113 behind
-point back 89 13 9 -9
-point hand 90 14 7 -113 behind
-point back 90 13 9 -9
-point hand 91 14 7 -113 behind
-point back 91 13 9 -9
-point hand 92 14 8 -113 behind
-point back 92 13 9 -9
-point hand 93 12 5 -113 behind
-point back 93 13 9 -9
-point hand 94 15 6 -108
-point back 94 13 9 -9
-point hand 96 15 8 -90 behind
-point back 96 13 9 13
-point hand 97 15 8 -90 behind
-point back 97 13 9 13
-point hand 98 15 7 -90 behind
-point back 98 13 9 13
-point hand 99 15 8 -90 behind
-point back 99 13 9 13
-point hand 100 15 8 -90 behind
-point back 100 13 9 13
-point hand 101 14 5 -90 behind
-point back 101 13 9 13
-point hand 102 14 7 -90
-point back 102 13 9 13
-point hand 104 15 9 -67 behind
-point back 104 12 9 37
-point hand 105 15 9 -67 behind
-point back 105 12 9 37
-point hand 106 15 8 -67 behind
-point back 106 12 9 37
-point hand 107 15 9 -67 behind
-point back 107 12 9 37
-point hand 108 15 9 -67
-point back 108 12 9 37
-point hand 109 15 5 -67 behind
-point back 109 12 9 37
-point hand 110 14 8 -72
-point back 110 12 9 37
-point hand 112 15 10 -45
-point back 112 12 9 61
-point hand 113 15 10 -45
-point back 113 12 9 61
-point hand 114 16 9 -45
-point back 114 12 9 61
-point hand 115 15 10 -45
-point back 115 12 9 61
-point hand 116 15 10 -45
-point back 116 12 9 61
-point hand 117 16 7 -45 behind
-point back 117 12 9 61
-point hand 118 13 8 -53
-point back 118 12 9 61
-point hand 120 15 11 -23
-point back 120 11 8 86
-point hand 121 15 11 -23
-point back 121 11 8 86
-point hand 122 15 11 -23
-point back 122 11 8 86
-point hand 123 15 11 -23
-point back 123 11 8 86
-point hand 124 14 11 -23
-point back 124 11 8 86
-point hand 125 17 8 -23
-point back 125 11 8 86
-point hand 126 12 8 -34
-point back 126 11 8 86
+png people.png 0 0 32 33 128
+origin 16 19
+point hand 0 17 14 0
+point back 0 14 10 -138 behind
+point hand 1 17 14 0
+point back 1 14 10 -138 behind
+point hand 2 18 14 0
+point back 2 14 10 -138 behind
+point hand 3 17 14 0
+point back 3 14 10 -138 behind
+point hand 4 17 14 0
+point back 4 14 10 -138 behind
+point hand 5 20 12 0
+point back 5 14 10 -138 behind
+point hand 6 14 9 -13
+point back 6 14 10 -138 behind
+point hand 8 16 14 23
+point back 8 14 9 -133 behind
+point hand 9 16 14 23
+point back 9 14 9 -133 behind
+point hand 10 17 15 23
+point back 10 14 9 -133 behind
+point hand 11 16 14 23
+point back 11 14 9 -133 behind
+point hand 12 16 14 23
+point back 12 14 9 -133 behind
+point hand 13 19 14 23
+point back 13 14 9 -133 behind
+point hand 14 13 8 9
+point back 14 14 9 -133 behind
+point hand 16 15 14 45
+point back 16 14 9 -126 behind
+point hand 17 15 14 45
+point back 17 14 8 -126 behind
+point hand 18 16 15 45
+point back 18 14 9 -126 behind
+point hand 19 15 14 45
+point back 19 14 8 -126 behind
+point hand 20 15 14 45
+point back 20 14 9 -126 behind
+point hand 21 18 15 45
+point back 21 14 9 -126 behind
+point hand 22 13 7 34
+point back 22 14 9 -126 behind
+point hand 24 14 14 68
+point back 24 14 8 -117 behind
+point hand 25 14 14 68
+point back 25 14 8 -117 behind
+point hand 26 14 15 68
+point back 26 14 8 -117 behind
+point hand 27 14 14 68
+point back 27 14 8 -117 behind
+point hand 28 14 13 68
+point back 28 14 8 -117 behind
+point hand 29 16 15 68
+point back 29 14 8 -117 behind
+point hand 30 13 6 61 behind
+point back 30 14 8 -117 behind
+point hand 32 13 13 90
+point back 32 15 8 -108 behind
+point hand 33 13 13 90
+point back 33 15 7 -108 behind
+point hand 34 13 14 90
+point back 34 15 8 -108 behind
+point hand 35 13 13 90
+point back 35 15 7 -108 behind
+point hand 36 13 13 90
+point back 36 15 8 -108 behind
+point hand 37 14 15 90
+point back 37 15 8 -108 behind
+point hand 38 13 5 90 behind
+point back 38 15 8 -108 behind
+point hand 40 12 12 112
+point back 40 16 8 -98 behind
+point hand 41 12 12 112
+point back 41 16 7 -98 behind
+point hand 42 12 13 112
+point back 42 16 8 -98 behind
+point hand 43 12 12 112
+point back 43 16 7 -98 behind
+point hand 44 13 11 112
+point back 44 16 8 -98 behind
+point hand 45 12 14 112
+point back 45 16 8 -98 behind
+point hand 46 14 4 119 behind
+point back 46 16 8 -98 behind
+point hand 48 12 11 135
+point back 48 16 8 -89 behind
+point hand 49 12 11 135
+point back 49 16 8 -89 behind
+point hand 50 12 11 135
+point back 50 16 8 -89 behind
+point hand 51 12 11 135
+point back 51 16 8 -89 behind
+point hand 52 13 10 135 behind
+point back 52 16 8 -89 behind
+point hand 53 11 13 135
+point back 53 16 8 -89 behind
+point hand 54 15 4 146 behind
+point back 54 16 8 -89 behind
+point hand 56 13 10 158 behind
+point back 56 17 8 -79 behind
+point hand 57 13 9 158 behind
+point back 57 17 8 -79 behind
+point hand 58 12 10 158 behind
+point back 58 17 8 -79 behind
+point hand 59 13 9 158 behind
+point back 59 17 8 -79 behind
+point hand 60 13 9 158 behind
+point back 60 17 8 -79 behind
+point hand 61 11 11 158
+point back 61 17 8 -79 behind
+point hand 62 16 4 171 behind
+point back 62 17 8 -79 behind
+point hand 64 14 9 180 behind
+point back 64 17 9 -70 behind
+point hand 65 14 9 180 behind
+point back 65 17 9 -70 behind
+point hand 66 13 9 180 behind
+point back 66 17 9 -70 behind
+point hand 67 14 9 180 behind
+point back 67 17 9 -70 behind
+point hand 68 14 9 180 behind
+point back 68 17 9 -70 behind
+point hand 69 11 9 180 behind
+point back 69 17 9 -70 behind
+point hand 70 17 4 -167 behind
+point back 70 17 9 -70 behind
+point hand 72 15 8 -158 behind
+point back 72 17 10 -61 behind
+point hand 73 15 8 -158 behind
+point back 73 17 10 -61 behind
+point hand 74 14 8 -158 behind
+point back 74 17 10 -61 behind
+point hand 75 15 8 -158 behind
+point back 75 17 10 -61 behind
+point hand 76 15 8 -158 behind
+point back 76 17 10 -61 behind
+point hand 77 12 7 -158 behind
+point back 77 17 10 -61 behind
+point hand 78 18 5 -146 behind
+point back 78 17 10 -61 behind
+point hand 80 16 8 -135 behind
+point back 80 17 11 -52
+point hand 81 16 8 -135 behind
+point back 81 17 10 -52
+point hand 82 15 8 -135 behind
+point back 82 17 11 -52
+point hand 83 16 8 -135 behind
+point back 83 17 10 -52
+point hand 84 16 9 -135 behind
+point back 84 17 11 -52
+point hand 85 13 6 -135 behind
+point back 85 17 11 -52
+point hand 86 18 6 -127
+point back 86 17 11 -52
+point hand 88 17 9 -113 behind
+point back 88 17 11 -45
+point hand 89 17 8 -113 behind
+point back 89 17 11 -45
+point hand 90 17 8 -113 behind
+point back 90 17 11 -45
+point hand 91 17 8 -113 behind
+point back 91 17 11 -45
+point hand 92 17 9 -113 behind
+point back 92 17 11 -45
+point hand 93 15 6 -113 behind
+point back 93 17 11 -45
+point hand 94 18 8 -108
+point back 94 17 11 -45
+point hand 96 18 9 -90 behind
+point back 96 16 12 -42
+point hand 97 18 9 -90 behind
+point back 97 16 11 -42
+point hand 98 18 9 -90 behind
+point back 98 16 12 -42
+point hand 99 18 9 -90 behind
+point back 99 16 11 -42
+point hand 100 18 10 -90 behind
+point back 100 16 12 -42
+point hand 101 17 6 -90 behind
+point back 101 16 12 -42
+point hand 102 18 9 -90
+point back 102 16 12 -42
+point hand 104 19 11 -67 behind
+point back 104 15 12 -50
+point hand 105 19 10 -67 behind
+point back 105 15 11 -50
+point hand 106 19 10 -67 behind
+point back 106 15 12 -50
+point hand 107 19 10 -67 behind
+point back 107 15 11 -50
+point hand 108 18 11 -67
+point back 108 15 12 -50
+point hand 109 19 7 -67 behind
+point back 109 15 12 -50
+point hand 110 17 9 -72
+point back 110 15 12 -50
+point hand 112 19 12 -45
+point back 112 15 11 -99
+point hand 113 19 12 -45
+point back 113 15 11 -99
+point hand 114 19 11 -45
+point back 114 15 11 -99
+point hand 115 19 12 -45
+point back 115 15 11 -99
+point hand 116 18 12 -45
+point back 116 15 11 -99
+point hand 117 20 8 -45 behind
+point back 117 15 11 -99
+point hand 118 16 10 -53
+point back 118 15 11 -99
+point hand 120 18 13 -23
+point back 120 14 11 -135
+point hand 121 18 13 -23
+point back 121 14 11 -135
+point hand 122 19 13 -23
+point back 122 14 11 -135
+point hand 123 18 13 -23
+point back 123 14 11 -135
+point hand 124 18 13 -23
+point back 124 14 11 -135
+point hand 125 20 10 -23 behind
+point back 125 14 11 -135
+point hand 126 15 10 -34
+point back 126 14 11 -135
 
 sprite person_member
-png people.png 0 28 26 28 128
-origin 13 16
-point hand 0 14 12 0
-point back 0 11 8 110 behind
-point hand 1 14 11 0
-point back 1 11 8 110 behind
-point hand 2 15 12 0
-point back 2 11 8 110 behind
-point hand 3 14 11 0
-point back 3 11 8 110 behind
-point hand 4 14 12 0
-point back 4 11 8 110 behind
-point hand 5 17 10 0
-point back 5 11 8 110 behind
-point hand 6 11 7 -13
-point back 6 11 8 110 behind
-point hand 8 13 12 23
-point back 8 11 7 135 behind
-point hand 9 13 12 23
-point back 9 11 7 135 behind
-point hand 10 14 12 23
-point back 10 11 7 135 behind
-point hand 11 13 12 23
-point back 11 11 7 135 behind
-point hand 12 13 12 23
-point back 12 11 7 135 behind
-point hand 13 16 11 23
-point back 13 11 7 135 behind
-point hand 14 10 7 9
-point back 14 11 7 135 behind
-point hand 16 12 12 45
-point back 16 11 7 158 behind
-point hand 17 12 12 45
-point back 17 11 6 158 behind
-point hand 18 13 13 45
-point back 18 11 7 158 behind
-point hand 19 12 12 45
-point back 19 11 6 158 behind
-point hand 20 12 12 45
-point back 20 11 7 158 behind
-point hand 21 15 12 45
-point back 21 11 7 158 behind
-point hand 22 10 6 34
-point back 22 11 7 158 behind
-point hand 24 11 12 68
-point back 24 12 6 -179 behind
-point hand 25 11 12 68
-point back 25 12 6 -179 behind
-point hand 26 11 12 68
-point back 26 12 6 -179 behind
-point hand 27 11 12 68
-point back 27 12 6 -179 behind
-point hand 28 11 11 68
-point back 28 12 6 -179 behind
-point hand 29 13 13 68
-point back 29 12 6 -179 behind
-point hand 30 10 5 61 behind
-point back 30 12 6 -179 behind
-point hand 32 10 11 90
-point back 32 12 6 -157 behind
-point hand 33 10 11 90
-point back 33 12 6 -157 behind
-point hand 34 10 12 90
-point back 34 12 6 -157 behind
-point hand 35 10 11 90
-point back 35 12 6 -157 behind
-point hand 36 10 10 90
-point back 36 12 6 -157 behind
-point hand 37 11 13 90
-point back 37 12 6 -157 behind
-point hand 38 11 4 90 behind
-point back 38 12 6 -157 behind
-point hand 40 10 10 112
-point back 40 13 6 -135 behind
-point hand 41 10 10 112
-point back 41 13 6 -135 behind
-point hand 42 10 11 112
-point back 42 13 6 -135 behind
-point hand 43 10 10 112
-point back 43 13 6 -135 behind
-point hand 44 10 10 112
-point back 44 13 6 -135 behind
-point hand 45 10 12 112
-point back 45 13 6 -135 behind
-point hand 46 11 3 119 behind
-point back 46 13 6 -135 behind
-point hand 48 10 9 135
-point back 48 13 6 -114 behind
-point hand 49 10 9 135
-point back 49 13 6 -114 behind
-point hand 50 9 9 135
-point back 50 13 6 -114 behind
-point hand 51 10 9 135
-point back 51 13 6 -114 behind
-point hand 52 10 9 135 behind
-point back 52 13 6 -114 behind
-point hand 53 9 11 135
-point back 53 13 6 -114 behind
-point hand 54 12 3 146 behind
-point back 54 13 6 -114 behind
-point hand 56 10 8 158 behind
-point back 56 14 7 -94 behind
-point hand 57 10 8 158 behind
-point back 57 14 6 -94 behind
-point hand 58 10 8 158 behind
-point back 58 14 7 -94 behind
-point hand 59 10 8 158 behind
-point back 59 14 6 -94 behind
-point hand 60 11 8 158 behind
-point back 60 14 7 -94 behind
-point hand 61 8 9 158
-point back 61 14 7 -94 behind
-point hand 62 13 3 171 behind
-point back 62 14 7 -94 behind
-point hand 64 11 7 180 behind
-point back 64 14 7 -73 behind
-point hand 65 11 7 180 behind
-point back 65 14 7 -73 behind
-point hand 66 10 7 180 behind
-point back 66 14 7 -73 behind
-point hand 67 11 7 180 behind
-point back 67 14 7 -73 behind
-point hand 68 11 7 180 behind
-point back 68 14 7 -73 behind
-point hand 69 9 8 180 behind
-point back 69 14 7 -73 behind
-point hand 70 14 4 -167 behind
-point back 70 14 7 -73 behind
-point hand 72 12 7 -158 behind
-point back 72 14 8 -52 behind
-point hand 73 12 7 -158 behind
-point back 73 14 8 -52 behind
-point hand 74 11 7 -158 behind
-point back 74 14 8 -52 behind
-point hand 75 12 7 -158 behind
-point back 75 14 8 -52 behind
-point hand 76 12 7 -158 behind
-point back 76 14 8 -52 behind
-point hand 77 9 6 -158 behind
-point back 77 14 8 -52 behind
-point hand 78 15 4 -146 behind
-point back 78 14 8 -52 behind
-point hand 80 13 7 -135 behind
-point back 80 14 8 -31
-point hand 81 13 7 -135 behind
-point back 81 14 8 -31
-point hand 82 12 6 -135 behind
-point back 82 14 8 -31
-point hand 83 13 7 -135 behind
-point back 83 14 8 -31
-point hand 84 13 7 -135 behind
-point back 84 14 8 -31
-point hand 85 10 5 -135 behind
-point back 85 14 8 -31
-point hand 86 15 5 -127
-point back 86 14 8 -31
-point hand 88 14 7 -113 behind
-point back 88 13 9 -9
-point hand 89 14 7 -113 behind
-point back 89 13 9 -9
-point hand 90 14 7 -113 behind
-point back 90 13 9 -9
-point hand 91 14 7 -113 behind
-point back 91 13 9 -9
-point hand 92 14 8 -113 behind
-point back 92 13 9 -9
-point hand 93 12 5 -113 behind
-point back 93 13 9 -9
-point hand 94 15 6 -108
-point back 94 13 9 -9
-point hand 96 15 8 -90 behind
-point back 96 13 9 13
-point hand 97 15 8 -90 behind
-point back 97 13 9 13
-point hand 98 15 7 -90 behind
-point back 98 13 9 13
-point hand 99 15 8 -90 behind
-point back 99 13 9 13
-point hand 100 15 8 -90 behind
-point back 100 13 9 13
-point hand 101 14 5 -90 behind
-point back 101 13 9 13
-point hand 102 14 7 -90
-point back 102 13 9 13
-point hand 104 15 9 -67 behind
-point back 104 12 9 37
-point hand 105 15 9 -67 behind
-point back 105 12 9 37
-point hand 106 15 8 -67 behind
-point back 106 12 9 37
-point hand 107 15 9 -67 behind
-point back 107 12 9 37
-point hand 108 15 9 -67
-point back 108 12 9 37
-point hand 109 15 5 -67 behind
-point back 109 12 9 37
-point hand 110 14 8 -72
-point back 110 12 9 37
-point hand 112 15 10 -45
-point back 112 12 9 61
-point hand 113 15 10 -45
-point back 113 12 9 61
-point hand 114 16 9 -45
-point back 114 12 9 61
-point hand 115 15 10 -45
-point back 115 12 9 61
-point hand 116 15 10 -45
-point back 116 12 9 61
-point hand 117 16 7 -45 behind
-point back 117 12 9 61
-point hand 118 13 8 -53
-point back 118 12 9 61
-point hand 120 15 11 -23
-point back 120 11 8 86
-point hand 121 15 11 -23
-point back 121 11 8 86
-point hand 122 15 11 -23
-point back 122 11 8 86
-point hand 123 15 11 -23
-point back 123 11 8 86
-point hand 124 14 11 -23
-point back 124 11 8 86
-point hand 125 17 8 -23
-point back 125 11 8 86
-point hand 126 12 8 -34
-point back 126 11 8 86
+png people.png 0 33 32 33 128
+origin 16 19
+point hand 0 17 14 0
+point back 0 14 10 -138 behind
+point hand 1 17 14 0
+point back 1 14 10 -138 behind
+point hand 2 18 14 0
+point back 2 14 10 -138 behind
+point hand 3 17 14 0
+point back 3 14 10 -138 behind
+point hand 4 17 14 0
+point back 4 14 10 -138 behind
+point hand 5 20 12 0
+point back 5 14 10 -138 behind
+point hand 6 14 9 -13
+point back 6 14 10 -138 behind
+point hand 8 16 14 23
+point back 8 14 9 -133 behind
+point hand 9 16 14 23
+point back 9 14 9 -133 behind
+point hand 10 17 15 23
+point back 10 14 9 -133 behind
+point hand 11 16 14 23
+point back 11 14 9 -133 behind
+point hand 12 16 14 23
+point back 12 14 9 -133 behind
+point hand 13 19 14 23
+point back 13 14 9 -133 behind
+point hand 14 13 8 9
+point back 14 14 9 -133 behind
+point hand 16 15 14 45
+point back 16 14 9 -126 behind
+point hand 17 15 14 45
+point back 17 14 8 -126 behind
+point hand 18 16 15 45
+point back 18 14 9 -126 behind
+point hand 19 15 14 45
+point back 19 14 8 -126 behind
+point hand 20 15 14 45
+point back 20 14 9 -126 behind
+point hand 21 18 15 45
+point back 21 14 9 -126 behind
+point hand 22 13 7 34
+point back 22 14 9 -126 behind
+point hand 24 14 14 68
+point back 24 14 8 -117 behind
+point hand 25 14 14 68
+point back 25 14 8 -117 behind
+point hand 26 14 15 68
+point back 26 14 8 -117 behind
+point hand 27 14 14 68
+point back 27 14 8 -117 behind
+point hand 28 14 13 68
+point back 28 14 8 -117 behind
+point hand 29 16 15 68
+point back 29 14 8 -117 behind
+point hand 30 13 6 61 behind
+point back 30 14 8 -117 behind
+point hand 32 13 13 90
+point back 32 15 8 -108 behind
+point hand 33 13 13 90
+point back 33 15 7 -108 behind
+point hand 34 13 14 90
+point back 34 15 8 -108 behind
+point hand 35 13 13 90
+point back 35 15 7 -108 behind
+point hand 36 13 13 90
+point back 36 15 8 -108 behind
+point hand 37 14 15 90
+point back 37 15 8 -108 behind
+point hand 38 13 5 90 behind
+point back 38 15 8 -108 behind
+point hand 40 12 12 112
+point back 40 16 8 -98 behind
+point hand 41 12 12 112
+point back 41 16 7 -98 behind
+point hand 42 12 13 112
+point back 42 16 8 -98 behind
+point hand 43 12 12 112
+point back 43 16 7 -98 behind
+point hand 44 13 11 112
+point back 44 16 8 -98 behind
+point hand 45 12 14 112
+point back 45 16 8 -98 behind
+point hand 46 14 4 119 behind
+point back 46 16 8 -98 behind
+point hand 48 12 11 135
+point back 48 16 8 -89 behind
+point hand 49 12 11 135
+point back 49 16 8 -89 behind
+point hand 50 12 11 135
+point back 50 16 8 -89 behind
+point hand 51 12 11 135
+point back 51 16 8 -89 behind
+point hand 52 13 10 135 behind
+point back 52 16 8 -89 behind
+point hand 53 11 13 135
+point back 53 16 8 -89 behind
+point hand 54 15 4 146 behind
+point back 54 16 8 -89 behind
+point hand 56 13 10 158 behind
+point back 56 17 8 -79 behind
+point hand 57 13 9 158 behind
+point back 57 17 8 -79 behind
+point hand 58 12 10 158 behind
+point back 58 17 8 -79 behind
+point hand 59 13 9 158 behind
+point back 59 17 8 -79 behind
+point hand 60 13 9 158 behind
+point back 60 17 8 -79 behind
+point hand 61 11 11 158
+point back 61 17 8 -79 behind
+point hand 62 16 4 171 behind
+point back 62 17 8 -79 behind
+point hand 64 14 9 180 behind
+point back 64 17 9 -70 behind
+point hand 65 14 9 180 behind
+point back 65 17 9 -70 behind
+point hand 66 13 9 180 behind
+point back 66 17 9 -70 behind
+point hand 67 14 9 180 behind
+point back 67 17 9 -70 behind
+point hand 68 14 9 180 behind
+point back 68 17 9 -70 behind
+point hand 69 11 9 180 behind
+point back 69 17 9 -70 behind
+point hand 70 17 4 -167 behind
+point back 70 17 9 -70 behind
+point hand 72 15 8 -158 behind
+point back 72 17 10 -61 behind
+point hand 73 15 8 -158 behind
+point back 73 17 10 -61 behind
+point hand 74 14 8 -158 behind
+point back 74 17 10 -61 behind
+point hand 75 15 8 -158 behind
+point back 75 17 10 -61 behind
+point hand 76 15 8 -158 behind
+point back 76 17 10 -61 behind
+point hand 77 12 7 -158 behind
+point back 77 17 10 -61 behind
+point hand 78 18 5 -146 behind
+point back 78 17 10 -61 behind
+point hand 80 16 8 -135 behind
+point back 80 17 11 -52
+point hand 81 16 8 -135 behind
+point back 81 17 10 -52
+point hand 82 15 8 -135 behind
+point back 82 17 11 -52
+point hand 83 16 8 -135 behind
+point back 83 17 10 -52
+point hand 84 16 9 -135 behind
+point back 84 17 11 -52
+point hand 85 13 6 -135 behind
+point back 85 17 11 -52
+point hand 86 18 6 -127
+point back 86 17 11 -52
+point hand 88 17 9 -113 behind
+point back 88 17 11 -45
+point hand 89 17 8 -113 behind
+point back 89 17 11 -45
+point hand 90 17 8 -113 behind
+point back 90 17 11 -45
+point hand 91 17 8 -113 behind
+point back 91 17 11 -45
+point hand 92 17 9 -113 behind
+point back 92 17 11 -45
+point hand 93 15 6 -113 behind
+point back 93 17 11 -45
+point hand 94 18 8 -108
+point back 94 17 11 -45
+point hand 96 18 9 -90 behind
+point back 96 16 12 -42
+point hand 97 18 9 -90 behind
+point back 97 16 11 -42
+point hand 98 18 9 -90 behind
+point back 98 16 12 -42
+point hand 99 18 9 -90 behind
+point back 99 16 11 -42
+point hand 100 18 10 -90 behind
+point back 100 16 12 -42
+point hand 101 17 6 -90 behind
+point back 101 16 12 -42
+point hand 102 18 9 -90
+point back 102 16 12 -42
+point hand 104 19 11 -67 behind
+point back 104 15 12 -50
+point hand 105 19 10 -67 behind
+point back 105 15 11 -50
+point hand 106 19 10 -67 behind
+point back 106 15 12 -50
+point hand 107 19 10 -67 behind
+point back 107 15 11 -50
+point hand 108 18 11 -67
+point back 108 15 12 -50
+point hand 109 19 7 -67 behind
+point back 109 15 12 -50
+point hand 110 17 9 -72
+point back 110 15 12 -50
+point hand 112 19 12 -45
+point back 112 15 11 -99
+point hand 113 19 12 -45
+point back 113 15 11 -99
+point hand 114 19 11 -45
+point back 114 15 11 -99
+point hand 115 19 12 -45
+point back 115 15 11 -99
+point hand 116 18 12 -45
+point back 116 15 11 -99
+point hand 117 20 8 -45 behind
+point back 117 15 11 -99
+point hand 118 16 10 -53
+point back 118 15 11 -99
+point hand 120 18 13 -23
+point back 120 14 11 -135
+point hand 121 18 13 -23
+point back 121 14 11 -135
+point hand 122 19 13 -23
+point back 122 14 11 -135
+point hand 123 18 13 -23
+point back 123 14 11 -135
+point hand 124 18 13 -23
+point back 124 14 11 -135
+point hand 125 20 10 -23 behind
+point back 125 14 11 -135
+point hand 126 15 10 -34
+point back 126 14 11 -135
 
 sprite person_leader
-png people.png 0 56 28 29 128
-origin 14 16
-point hand 0 15 12 0
-point back 0 12 8 110 behind
-point hand 1 15 11 0
-point back 1 12 8 110 behind
-point hand 2 16 12 0
-point back 2 12 8 110 behind
-point hand 3 15 11 0
-point back 3 12 8 110 behind
-point hand 4 15 12 0
-point back 4 12 8 110 behind
-point hand 5 18 10 0
-point back 5 12 8 110 behind
-point hand 6 12 7 -13
-point back 6 12 8 110 behind
-point hand 8 14 12 23
-point back 8 12 7 135 behind
-point hand 9 14 12 23
-point back 9 12 7 135 behind
-point hand 10 15 12 23
-point back 10 12 7 135 behind
-point hand 11 14 12 23
-point back 11 12 7 135 behind
-point hand 12 14 12 23
-point back 12 12 7 135 behind
-point hand 13 17 11 23
-point back 13 12 7 135 behind
-point hand 14 11 7 9
-point back 14 12 7 135 behind
-point hand 16 13 12 45
-point back 16 12 7 158 behind
-point hand 17 13 12 45
-point back 17 12 6 158 behind
-point hand 18 14 13 45
-point back 18 12 7 158 behind
-point hand 19 13 12 45
-point back 19 12 6 158 behind
-point hand 20 13 12 45
-point back 20 12 7 158 behind
-point hand 21 16 12 45
-point back 21 12 7 158 behind
-point hand 22 11 6 34
-point back 22 12 7 158 behind
-point hand 24 12 12 68
-point back 24 13 6 -179 behind
-point hand 25 12 12 68
-point back 25 13 6 -179 behind
-point hand 26 12 12 68
-point back 26 13 6 -179 behind
-point hand 27 12 12 68
-point back 27 13 6 -179 behind
-point hand 28 12 11 68
-point back 28 13 6 -179 behind
-point hand 29 14 13 68
-point back 29 13 6 -179 behind
-point hand 30 11 5 61 behind
-point back 30 13 6 -179 behind
-point hand 32 11 11 90
-point back 32 13 6 -157 behind
-point hand 33 11 11 90
-point back 33 13 6 -157 behind
-point hand 34 11 12 90
-point back 34 13 6 -157 behind
-point hand 35 11 11 90
-point back 35 13 6 -157 behind
-point hand 36 11 10 90
-point back 36 13 6 -157 behind
-point hand 37 12 13 90
-point back 37 13 6 -157 behind
-point hand 38 12 4 90 behind
-point back 38 13 6 -157 behind
-point hand 40 11 10 112
-point back 40 14 6 -135 behind
-point hand 41 11 10 112
-point back 41 14 6 -135 behind
-point hand 42 11 11 112
-point back 42 14 6 -135 behind
-point hand 43 11 10 112
-point back 43 14 6 -135 behind
-point hand 44 11 10 112
-point back 44 14 6 -135 behind
-point hand 45 11 12 112
-point back 45 14 6 -135 behind
-point hand 46 12 3 119 behind
-point back 46 14 6 -135 behind
-point hand 48 11 9 135
-point back 48 14 6 -114 behind
-point hand 49 11 9 135
-point back 49 14 6 -114 behind
-point hand 50 10 9 135
-point back 50 14 6 -114 behind
-point hand 51 11 9 135
-point back 51 14 6 -114 behind
-point hand 52 11 9 135 behind
-point back 52 14 6 -114 behind
-point hand 53 10 11 135
-point back 53 14 6 -114 behind
-point hand 54 13 3 146 behind
-point back 54 14 6 -114 behind
-point hand 56 11 8 158 behind
-point back 56 15 7 -94 behind
-point hand 57 11 8 158 behind
-point back 57 15 6 -94 behind
-point hand 58 11 8 158 behind
-point back 58 15 7 -94 behind
-point hand 59 11 8 158 behind
-point back 59 15 6 -94 behind
-point hand 60 12 8 158 behind
-point back 60 15 7 -94 behind
-point hand 61 9 9 158
-point back 61 15 7 -94 behind
-point hand 62 14 3 171 behind
-point back 62 15 7 -94 behind
-point hand 64 12 7 180 behind
-point back 64 15 7 -73 behind
-point hand 65 12 7 180 behind
-point back 65 15 7 -73 behind
-point hand 66 11 7 180 behind
-point back 66 15 7 -73 behind
-point hand 67 12 7 180 behind
-point back 67 15 7 -73 behind
-point hand 68 12 7 180 behind
-point back 68 15 7 -73 behind
-point hand 69 10 8 180 behind
-point back 69 15 7 -73 behind
-point hand 70 15 4 -167 behind
-point back 70 15 7 -73 behind
-point hand 72 13 7 -158 behind
-point back 72 15 8 -52 behind
-point hand 73 13 7 -158 behind
-point back 73 15 8 -52 behind
-point hand 74 12 7 -158 behind
-point back 74 15 8 -52 behind
-point hand 75 13 7 -158 behind
-point back 75 15 8 -52 behind
-point hand 76 13 7 -158 behind
-point back 76 15 8 -52 behind
-point hand 77 10 6 -158 behind
-point back 77 15 8 -52 behind
-point hand 78 16 4 -146 behind
-point back 78 15 8 -52 behind
-point hand 80 14 7 -135 behind
-point back 80 15 8 -31
-point hand 81 14 7 -135 behind
-point back 81 15 8 -31
-point hand 82 13 6 -135 behind
-point back 82 15 8 -31
-point hand 83 14 7 -135 behind
-point back 83 15 8 -31
-point hand 84 14 7 -135 behind
-point back 84 15 8 -31
-point hand 85 11 5 -135 behind
-point back 85 15 8 -31
-point hand 86 16 5 -127
-point back 86 15 8 -31
-point hand 88 15 7 -113 behind
-point back 88 14 9 -9
-point hand 89 15 7 -113 behind
-point back 89 14 9 -9
-point hand 90 15 7 -113 behind
-point back 90 14 9 -9
-point hand 91 15 7 -113 behind
-point back 91 14 9 -9
-point hand 92 15 8 -113 behind
-point back 92 14 9 -9
-point hand 93 13 5 -113 behind
-point back 93 14 9 -9
-point hand 94 16 6 -108
-point back 94 14 9 -9
-point hand 96 16 8 -90 behind
-point back 96 14 9 13
-point hand 97 16 8 -90 behind
-point back 97 14 9 13
-point hand 98 16 7 -90 behind
-point back 98 14 9 13
-point hand 99 16 8 -90 behind
-point back 99 14 9 13
-point hand 100 16 8 -90 behind
-point back 100 14 9 13
-point hand 101 15 5 -90 behind
-point back 101 14 9 13
-point hand 102 15 7 -90
-point back 102 14 9 13
-point hand 104 16 9 -67 behind
-point back 104 13 9 37
-point hand 105 16 9 -67 behind
-point back 105 13 9 37
-point hand 106 16 8 -67 behind
-point back 106 13 9 37
-point hand 107 16 9 -67 behind
-point back 107 13 9 37
-point hand 108 16 9 -67
-point back 108 13 9 37
-point hand 109 16 5 -67 behind
-point back 109 13 9 37
-point hand 110 15 8 -72
-point back 110 13 9 37
-point hand 112 16 10 -45
-point back 112 13 9 61
-point hand 113 16 10 -45
-point back 113 13 9 61
-point hand 114 17 9 -45
-point back 114 13 9 61
-point hand 115 16 10 -45
-point back 115 13 9 61
-point hand 116 16 10 -45
-point back 116 13 9 61
-point hand 117 17 7 -45 behind
-point back 117 13 9 61
-point hand 118 14 8 -53
-point back 118 13 9 61
-point hand 120 16 11 -23
-point back 120 12 8 86
-point hand 121 16 11 -23
-point back 121 12 8 86
-point hand 122 16 11 -23
-point back 122 12 8 86
-point hand 123 16 11 -23
-point back 123 12 8 86
-point hand 124 15 11 -23
-point back 124 12 8 86
-point hand 125 18 8 -23
-point back 125 12 8 86
-point hand 126 13 8 -34
-point back 126 12 8 86
+png people.png 0 66 33 34 128
+origin 16 19
+point hand 0 17 14 0
+point back 0 14 10 -138 behind
+point hand 1 17 14 0
+point back 1 14 10 -138 behind
+point hand 2 18 14 0
+point back 2 14 10 -138 behind
+point hand 3 17 14 0
+point back 3 14 10 -138 behind
+point hand 4 17 14 0
+point back 4 14 10 -138 behind
+point hand 5 20 12 0
+point back 5 14 10 -138 behind
+point hand 6 14 9 -13
+point back 6 14 10 -138 behind
+point hand 8 16 14 23
+point back 8 14 9 -133 behind
+point hand 9 16 14 23
+point back 9 14 9 -133 behind
+point hand 10 17 15 23
+point back 10 14 9 -133 behind
+point hand 11 16 14 23
+point back 11 14 9 -133 behind
+point hand 12 16 14 23
+point back 12 14 9 -133 behind
+point hand 13 19 14 23
+point back 13 14 9 -133 behind
+point hand 14 13 8 9
+point back 14 14 9 -133 behind
+point hand 16 15 14 45
+point back 16 14 9 -126 behind
+point hand 17 15 14 45
+point back 17 14 8 -126 behind
+point hand 18 16 15 45
+point back 18 14 9 -126 behind
+point hand 19 15 14 45
+point back 19 14 8 -126 behind
+point hand 20 15 14 45
+point back 20 14 9 -126 behind
+point hand 21 18 15 45
+point back 21 14 9 -126 behind
+point hand 22 13 7 34
+point back 22 14 9 -126 behind
+point hand 24 14 14 68
+point back 24 14 8 -117 behind
+point hand 25 14 14 68
+point back 25 14 8 -117 behind
+point hand 26 14 15 68
+point back 26 14 8 -117 behind
+point hand 27 14 14 68
+point back 27 14 8 -117 behind
+point hand 28 14 13 68
+point back 28 14 8 -117 behind
+point hand 29 16 15 68
+point back 29 14 8 -117 behind
+point hand 30 13 6 61 behind
+point back 30 14 8 -117 behind
+point hand 32 13 13 90
+point back 32 15 8 -108 behind
+point hand 33 13 13 90
+point back 33 15 7 -108 behind
+point hand 34 13 14 90
+point back 34 15 8 -108 behind
+point hand 35 13 13 90
+point back 35 15 7 -108 behind
+point hand 36 13 13 90
+point back 36 15 8 -108 behind
+point hand 37 14 15 90
+point back 37 15 8 -108 behind
+point hand 38 13 5 90 behind
+point back 38 15 8 -108 behind
+point hand 40 12 12 112
+point back 40 16 8 -98 behind
+point hand 41 12 12 112
+point back 41 16 7 -98 behind
+point hand 42 12 13 112
+point back 42 16 8 -98 behind
+point hand 43 12 12 112
+point back 43 16 7 -98 behind
+point hand 44 13 11 112
+point back 44 16 8 -98 behind
+point hand 45 12 14 112
+point back 45 16 8 -98 behind
+point hand 46 14 4 119 behind
+point back 46 16 8 -98 behind
+point hand 48 12 11 135
+point back 48 16 8 -89 behind
+point hand 49 12 11 135
+point back 49 16 8 -89 behind
+point hand 50 12 11 135
+point back 50 16 8 -89 behind
+point hand 51 12 11 135
+point back 51 16 8 -89 behind
+point hand 52 13 10 135 behind
+point back 52 16 8 -89 behind
+point hand 53 11 13 135
+point back 53 16 8 -89 behind
+point hand 54 15 4 146 behind
+point back 54 16 8 -89 behind
+point hand 56 13 10 158 behind
+point back 56 17 8 -79 behind
+point hand 57 13 9 158 behind
+point back 57 17 8 -79 behind
+point hand 58 12 10 158 behind
+point back 58 17 8 -79 behind
+point hand 59 13 9 158 behind
+point back 59 17 8 -79 behind
+point hand 60 13 9 158 behind
+point back 60 17 8 -79 behind
+point hand 61 11 11 158
+point back 61 17 8 -79 behind
+point hand 62 16 4 171 behind
+point back 62 17 8 -79 behind
+point hand 64 14 9 180 behind
+point back 64 17 9 -70 behind
+point hand 65 14 9 180 behind
+point back 65 17 9 -70 behind
+point hand 66 13 9 180 behind
+point back 66 17 9 -70 behind
+point hand 67 14 9 180 behind
+point back 67 17 9 -70 behind
+point hand 68 14 9 180 behind
+point back 68 17 9 -70 behind
+point hand 69 11 9 180 behind
+point back 69 17 9 -70 behind
+point hand 70 17 4 -167 behind
+point back 70 17 9 -70 behind
+point hand 72 15 8 -158 behind
+point back 72 17 10 -61 behind
+point hand 73 15 8 -158 behind
+point back 73 17 10 -61 behind
+point hand 74 14 8 -158 behind
+point back 74 17 10 -61 behind
+point hand 75 15 8 -158 behind
+point back 75 17 10 -61 behind
+point hand 76 15 8 -158 behind
+point back 76 17 10 -61 behind
+point hand 77 12 7 -158 behind
+point back 77 17 10 -61 behind
+point hand 78 18 5 -146 behind
+point back 78 17 10 -61 behind
+point hand 80 16 8 -135 behind
+point back 80 17 11 -52
+point hand 81 16 8 -135 behind
+point back 81 17 10 -52
+point hand 82 15 8 -135 behind
+point back 82 17 11 -52
+point hand 83 16 8 -135 behind
+point back 83 17 10 -52
+point hand 84 16 9 -135 behind
+point back 84 17 11 -52
+point hand 85 13 6 -135 behind
+point back 85 17 11 -52
+point hand 86 18 6 -127
+point back 86 17 11 -52
+point hand 88 17 9 -113 behind
+point back 88 17 11 -45
+point hand 89 17 8 -113 behind
+point back 89 17 11 -45
+point hand 90 17 8 -113 behind
+point back 90 17 11 -45
+point hand 91 17 8 -113 behind
+point back 91 17 11 -45
+point hand 92 17 9 -113 behind
+point back 92 17 11 -45
+point hand 93 15 6 -113 behind
+point back 93 17 11 -45
+point hand 94 18 8 -108
+point back 94 17 11 -45
+point hand 96 18 9 -90 behind
+point back 96 16 12 -42
+point hand 97 18 9 -90 behind
+point back 97 16 11 -42
+point hand 98 18 9 -90 behind
+point back 98 16 12 -42
+point hand 99 18 9 -90 behind
+point back 99 16 11 -42
+point hand 100 18 10 -90 behind
+point back 100 16 12 -42
+point hand 101 17 6 -90 behind
+point back 101 16 12 -42
+point hand 102 18 9 -90
+point back 102 16 12 -42
+point hand 104 19 11 -67 behind
+point back 104 15 12 -50
+point hand 105 19 10 -67 behind
+point back 105 15 11 -50
+point hand 106 19 10 -67 behind
+point back 106 15 12 -50
+point hand 107 19 10 -67 behind
+point back 107 15 11 -50
+point hand 108 18 11 -67
+point back 108 15 12 -50
+point hand 109 19 7 -67 behind
+point back 109 15 12 -50
+point hand 110 17 9 -72
+point back 110 15 12 -50
+point hand 112 19 12 -45
+point back 112 15 11 -99
+point hand 113 19 12 -45
+point back 113 15 11 -99
+point hand 114 19 11 -45
+point back 114 15 11 -99
+point hand 115 19 12 -45
+point back 115 15 11 -99
+point hand 116 18 12 -45
+point back 116 15 11 -99
+point hand 117 20 8 -45 behind
+point back 117 15 11 -99
+point hand 118 16 10 -53
+point back 118 15 11 -99
+point hand 120 18 13 -23
+point back 120 14 11 -135
+point hand 121 18 13 -23
+point back 121 14 11 -135
+point hand 122 19 13 -23
+point back 122 14 11 -135
+point hand 123 18 13 -23
+point back 123 14 11 -135
+point hand 124 18 13 -23
+point back 124 14 11 -135
+point hand 125 20 10 -23 behind
+point back 125 14 11 -135
+point hand 126 15 10 -34
+point back 126 14 11 -135
 
 # The spear in a hunter's hand, pointing east from where it is gripped.
 # The engine turns it to the way the hand's point gives, by its steps.
 sprite held_spear
+origin 5 0
+outline ramp k
+rotsprite 32
+mmmnnnnnnnErtt
+
+# A spare spear slung across a hunter's back, pointing east from its middle.
+# The engine turns it to the way the back's point gives, by its steps.
+sprite slung_spear
 origin 4 0
 outline ramp k
 rotsprite 32
-mmmnnnnnErtt
+mmmmmmmmmmErr

@@ -139,6 +139,23 @@ fn spear_in_hand() -> Vec<Held> {
     }]
 }
 
+/// What someone with `spears` holds: one in hand, and a spare on the back
+/// while they have two or more.
+fn spears_held(spears: u32) -> Vec<Held> {
+    let mut held = Vec::new();
+    if spears > 0 {
+        held = spear_in_hand();
+    }
+    if spears > 1 {
+        held.push(Held {
+            item: "slung_spear",
+            frame: 0,
+            point: "back",
+        });
+    }
+    held
+}
+
 #[test]
 fn the_player_holds_a_spear_while_it_has_one() {
     let mut world = common::world("ravine");
@@ -146,7 +163,11 @@ fn the_player_holds_a_spear_while_it_has_one() {
     let (name, frame, held) = person(&drawn(&world), "player", 0);
     assert_eq!(name, "person_player");
     assert_eq!(frame, 8 * pose::COUNT + pose::STAND);
-    assert_eq!(held, spear_in_hand());
+    assert_eq!(held, spears_held(world.player.spears));
+    assert!(world.player.spears > 1, "a spare slung on the back");
+    world.player.spears = 1;
+    assert_eq!(person(&drawn(&world), "player", 0).2, spear_in_hand());
+    world.player.spears = 4;
 
     world.player.thrusting = 8;
     assert_eq!(
@@ -162,8 +183,9 @@ fn the_player_holds_a_spear_while_it_has_one() {
     world.player.down = true;
     let (_, frame, held) = person(&drawn(&world), "player", 0);
     assert_eq!(frame % pose::COUNT, pose::DOWN);
-    // The fallen frame has no hand, so the engine draws no spear there.
-    assert_eq!(held, spear_in_hand());
+    // The fallen frame has no hand and no back, so the engine draws no
+    // spear there.
+    assert_eq!(held, spears_held(2));
 }
 
 #[test]
@@ -220,13 +242,6 @@ fn a_squad_draws_its_leader_with_the_feather_and_its_members_holding_spears() {
                 "person_member"
             }
         );
-        assert_eq!(
-            held,
-            if m.spears > 0 {
-                spear_in_hand()
-            } else {
-                vec![]
-            }
-        );
+        assert_eq!(held, spears_held(m.spears));
     }
 }

@@ -2,7 +2,7 @@
 shapes and drawn as pixel art at 16 headings by the renderer of art/dinos.py,
 in the same palette, light and view as the dinosaurs.
 
-A person stands about 12 pixels tall (larger than life at 4 a yard, so a
+A person stands about 14 pixels tall (larger than life at 4 a yard, so a
 figure reads at this scale), seen more from the side than the ground is in a tunic, with bare arms and legs and dark
 hair. The player's tunic is red, a squad member's blue, and a squad's leader
 wears a yellow feather. Each heading has POSES frames: standing, four steps of
@@ -26,14 +26,14 @@ from dinos import Cap, Ell
 
 POSES = ["stand", "walk0", "walk1", "walk2", "walk3", "thrust", "throw", "down"]
 # Life size is about 7.2 pixels tall; drawn larger, so a figure reads.
-SIZE = 1.6
+SIZE = 1.9
 # People are seen more from the side than the ground is, as figures in such
 # games are, so they stand up on the screen. The renderer reads dinos.LEAN when
 # it draws, so it is set here for this script's run alone.
 LEAN = 0.9
 dinos.LEAN = LEAN
 # The render box round the person's position, before cropping.
-BOX = (-20, -24, 40, 40)
+BOX = (-24, -28, 48, 48)
 
 VARIANTS = {
     "player": "tunic_clay",
@@ -65,7 +65,10 @@ def hand_of(pose):
     return (1.0 + swing, 1.35, 4.2), 0.0
 
 
-BACK = ((-1.0, 0.2, 5.6), (-0.3, 0.9, 0.1))
+# The spare spear slung across the back: its middle between the shoulder
+# blades, pointing up past the right shoulder and a little back, so it shows
+# over the shoulder and does not cross the body.
+BACK = ((-1.0, 0.3, 5.2), (-0.5, 0.45, 1.0))
 
 
 def person(variant):
@@ -194,8 +197,8 @@ def build(variant):
     return body, (ox, oy), points
 
 
-SPEAR_LENGTH = 12
-SPEAR_GRIP = 4
+SPEAR_LENGTH = 14
+SPEAR_GRIP = 5
 
 
 def held_spear():
@@ -215,3 +218,23 @@ def held_spear():
             k = "n" if t > 0.2 else "m"
         rows[0][x] = k
     return rows, (SPEAR_GRIP, 0)
+
+
+SLUNG_LENGTH = 13
+
+
+def slung_spear():
+    """The spare spear on the back: shorter than the one in hand as it shows,
+    the shaft a shade darker in the body's shadow, held a third of the way up, so
+    most of it shows over the shoulder."""
+    rows = [["." for _ in range(SLUNG_LENGTH)] for _ in range(1)]
+    for x in range(SLUNG_LENGTH):
+        t = x / (SLUNG_LENGTH - 1)
+        if t > 0.85:
+            k = "r"
+        elif t > 0.75:
+            k = "E"
+        else:
+            k = "m"
+        rows[0][x] = k
+    return rows, (SLUNG_LENGTH // 3, 0)

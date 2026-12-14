@@ -621,6 +621,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if p.spears > 0 {
         hunter = hunter.hold("held_spear", 0, "hand");
     }
+    // A spare, slung across the back.
+    if p.spears > 1 {
+        hunter = hunter.hold("slung_spear", 0, "back");
+    }
     if flash {
         hunter = hunter.blend(Blend::Add);
     }

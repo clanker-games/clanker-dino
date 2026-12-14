@@ -61,6 +61,15 @@ def main():
                 "The engine turns it to the way the hand's point gives, by its steps.")
     text = text.replace("outline ramp k\n", "outline ramp k\nrotsprite 32\n", 1)
     lines.append(text)
+    rows, grip = people.slung_spear()
+    c = Canvas(len(rows[0]), len(rows))
+    c.px = rows
+    text = sprite_text(
+        "slung_spear", [c], origin=grip,
+        comment="A spare spear slung across a hunter's back, pointing east from its middle.\n"
+                "The engine turns it to the way the back's point gives, by its steps.")
+    text = text.replace("outline ramp k\n", "outline ramp k\nrotsprite 32\n", 1)
+    lines.append(text)
     sheet.save(os.path.join(ROOT, "people.png"), optimize=True)
     with open(os.path.join(ROOT, "people.sprites"), "w") as f:
         f.write("\n".join(lines))
