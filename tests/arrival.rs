@@ -99,3 +99,19 @@ fn arrival_shot() {
         .write_png(dir.join("arrival.png"), 2)
         .expect("a png");
 }
+
+#[test]
+fn a_cue_to_dodge_takes_the_spot_from_the_card() {
+    let mut world = basin();
+    let t = world
+        .dinos
+        .iter()
+        .position(|d| d.species == dino::dinos::Species::Tyrant)
+        .expect("a tyrant");
+    world.player.pos = world.dinos[t].pos - vec2(dino::yd(8.0), 0.0);
+    world.dinos[t].state = dino::dinos::State::Telegraph;
+    world.dinos[t].target = Some(dino::dinos::Target::Player);
+    world.dinos[t].timer = 30;
+    assert!(dino::intro::cue(&world).is_some());
+    assert!(card(&world).is_empty());
+}

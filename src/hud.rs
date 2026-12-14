@@ -151,7 +151,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 .tag("pause_hint", 1);
         }
     }
-    if !taught {
+    if !taught && crate::intro::cue(world).is_none() {
         arrival(world, d);
     }
     let banner = match world.phase {
@@ -189,7 +189,8 @@ pub const ARRIVAL: f32 = 3.5;
 
 /// The region's name and what the hunt is for, large near the top for the
 /// first seconds of a hunt, so the player knows where they are before the
-/// small line at the bottom has to say it.
+/// small line at the bottom has to say it. A cue to dodge or run has the
+/// spot instead.
 pub fn arrival(world: &World, d: &mut DrawList) {
     if world.phase != Phase::Hunt || world.paused {
         return;
