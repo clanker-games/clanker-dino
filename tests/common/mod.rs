@@ -94,3 +94,115 @@ pub fn toward(world: &World, to: Vec2) -> Input {
         ..Input::NONE
     }
 }
+
+/// Steers toward `to` along a path round the rock: a breadth-first search
+/// over a grid a yard square of where a body a little wider than the
+/// hunter's can stand, planned again every half second or when the goal
+/// moves.
+pub struct Steer {
+    open: Vec<bool>,
+    cols: i32,
+    rows: i32,
+    path: Vec<Vec2>,
+    planned_for: Option<Vec2>,
+    age: u32,
+}
+
+impl Steer {
+    pub fn new(world: &World) -> Self {
+        let v = &world.tuning.valley;
+        let (cols, rows) = (v.width as i32, v.height as i32);
+        let mut open = Vec::with_capacity((cols * rows) as usize);
+        for y in 0..rows {
+            for x in 0..cols {
+                let p = vec2(dino::yd(x as f32 + 0.5), dino::yd(y as f32 + 0.5));
+                open.push(!dino::valley::blocked(v, p, dino::yd(1.3)));
+            }
+        }
+        Steer {
+            open,
+            cols,
+            rows,
+            path: Vec::new(),
+            planned_for: None,
+            age: 0,
+        }
+    }
+
+    fn cell(&self, p: Vec2) -> (i32, i32) {
+        (
+            ((p.x / dino::yd(1.0)) as i32).clamp(0, self.cols - 1),
+            ((p.y / dino::yd(1.0)) as i32).clamp(0, self.rows - 1),
+        )
+    }
+
+    fn plan(&mut self, from: Vec2, to: Vec2) {
+        let (cols, rows) = (self.cols, self.rows);
+        let idx = |(x, y): (i32, i32)| (y * cols + x) as usize;
+        let start = self.cell(from);
+        let goal = self.cell(to);
+        let mut came = vec![u32::MAX; (cols * rows) as usize];
+        let mut queue = std::collections::VecDeque::new();
+        came[idx(start)] = idx(start) as u32;
+        queue.push_back(start);
+        let mut found = false;
+        while let Some(c) = queue.pop_front() {
+            if c == goal {
+                found = true;
+                break;
+            }
+            for (dx, dy) in [
+                (1, 0),
+                (-1, 0),
+                (0, 1),
+                (0, -1),
+                (1, 1),
+                (1, -1),
+                (-1, 1),
+                (-1, -1),
+            ] {
+                let n = (c.0 + dx, c.1 + dy);
+                if n.0 < 0 || n.1 < 0 || n.0 >= cols || n.1 >= rows {
+                    continue;
+                }
+                // The goal's own cell counts open: a dinosaur may stand by rock.
+                if came[idx(n)] != u32::MAX || (!self.open[idx(n)] && n != goal) {
+                    continue;
+                }
+                came[idx(n)] = idx(c) as u32;
+                queue.push_back(n);
+            }
+        }
+        self.path.clear();
+        if found {
+            let mut at = idx(goal);
+            while at != idx(start) {
+                let (x, y) = ((at as i32) % cols, (at as i32) / cols);
+                self.path
+                    .push(vec2(dino::yd(x as f32 + 0.5), dino::yd(y as f32 + 0.5)));
+                at = came[at] as usize;
+            }
+            self.path.reverse();
+        }
+        self.planned_for = Some(to);
+        self.age = 0;
+    }
+
+    pub fn toward(&mut self, world: &World, to: Vec2) -> Input {
+        let me = world.player.pos;
+        self.age += 1;
+        if self.age > 30
+            || self
+                .planned_for
+                .is_none_or(|p| p.distance(to) > dino::yd(4.0))
+        {
+            self.plan(me, to);
+        }
+        // The farthest of the next few cells, or the goal itself.
+        while self.path.len() > 1 && self.path[0].distance(me) < dino::yd(1.2) {
+            self.path.remove(0);
+        }
+        let next = self.path.get(2).or(self.path.last()).copied().unwrap_or(to);
+        toward(world, next)
+    }
+}

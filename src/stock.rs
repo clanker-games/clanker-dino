@@ -181,6 +181,9 @@ pub struct Pickup {
 
 /// The materials of the patches, scattered by the world's RNG.
 pub fn scatter(world: &mut World) {
+    if !world.open(crate::intro::Tool::Bench) {
+        return;
+    }
     let patches = world.tuning.stock.patches.clone();
     for patch in patches {
         let r = rect_of(patch.area);

@@ -369,11 +369,190 @@ costs = [
     { wood = 8, stone = 4, rope = 2 },
 ]
 
-# A new game's easy start (src/intro.rs): the big "horn now" cue of the
-# guided first hunt shows while the raptor is this many yards short of the
-# boulders' zone, or in its west half.
+# A new game's easy start (src/intro.rs): the opening hunts, one row a hunt,
+# in the order they are played. Each brings what it `opens` and nothing else:
+# what no row so far has opened cannot be pressed, is not shown and is not in
+# the valley. Winning goes on to the next row; losing plays the row again.
+# Past the last row everything is open. Move a word from one row's `opens` to
+# another's to teach it earlier or later; docs/plan.md has the table and the
+# order the words need.
+#
+# The words: stab, run, throw, dodge, horn, nets; the traps boulders, log and
+# pit; squad (one more each time); orders (where squads stand and their first
+# rule), rules (all of them); bench (and materials in the valley), longhouse.
 [intro]
+# The big "horn now" cue shows while the raptor is this many yards short of
+# the boulders' zone, or in its west half.
 horn_lead = 8.0
+# The row a new game starts on, from 1: to try a later hunt at once,
+# `cargo play --set intro.start_at=5`.
+start_at = 1
+# Health the quarry has less each time its hunt is lost, down to half.
+mercy = 1
+# What the hunt board offers a squad's first rule until `rules`.
+first_whens = ["never", "horn", "near_15", "wounded_50"]
+first_thens = ["hold", "trap", "fight", "flee"]
+# Upgrades the longhouse shows until the last row is won: the first this many
+# of [[village.upgrades]].
+first_upgrades = 3
+
+# A row: `name` and `goal` are the hunt's; `news` says what it brings when the
+# hunt before is won; `tip` is for after losing it. `at` (yards) and `count`
+# place the quarry; without `at` it is the pasture's herd or the den's hunter.
+# `health`, `pace` (its speed when it runs or chases) and `warning` (how long
+# it shows its move) are times its species' row, `harm` the most it does.
+# `herd` is duckbills at pasture, `hunter` the den's hunter about as well.
+# `spears` and `nets` are the fewest the player has: the village lends them.
+[[intro.hunts]]
+name = "The lame duckbill"
+goal = "walk up to it and stab it"
+news = "walk, and click to stab"
+tip = "Walk right up to it, point at it and click"
+opens = ["stab"]
+quarry = "duckbill"
+at = [66.0, 92.0]
+health = 0.67
+pace = 0.35
+spears = 1
+
+[[intro.hunts]]
+name = "The quick duckbill"
+goal = "run it down and stab it"
+news = "hold Space to run"
+tip = "Get near before you run: your breath does not last"
+opens = ["run"]
+quarry = "duckbill"
+at = [64.0, 80.0]
+health = 0.67
+pace = 0.72
+spears = 1
+
+[[intro.hunts]]
+name = "The herd"
+goal = "bring down one with thrown spears"
+news = "right click to throw a spear"
+tip = "Stop when they look up, and throw before they run"
+opens = ["throw"]
+quarry = "duckbill"
+health = 0.67
+herd = 5
+spears = 4
+
+[[intro.hunts]]
+name = "The young raptor"
+goal = "kill it before it bites you down"
+news = "X dodges. This one fights back"
+tip = "Press X when it crouches, then stab it while it is slow"
+opens = ["dodge"]
+quarry = "raptor"
+at = [84.0, 78.0]
+pace = 0.8
+warning = 1.7
+spears = 4
+
+[[intro.hunts]]
+name = "The raptor"
+goal = "lead it under Oru's boulders"
+news = "Oru's squad, called with the horn: Shift"
+tip = "Blow the horn as it comes up to the rocks, not before"
+opens = ["squad", "horn", "boulders"]
+objective = true
+quarry = "raptor"
+herd = 5
+spears = 4
+
+[[intro.hunts]]
+name = "The big raptor"
+goal = "too big for one trap: use the log and the boulders"
+news = "Teska's squad, with a log over the north gap"
+tip = "Lead it through the north gap first, then to the ravine"
+opens = ["squad", "log"]
+quarry = "raptor"
+health = 1.5
+herd = 5
+spears = 4
+
+[[intro.hunts]]
+name = "The old raptor"
+goal = "wear it down with three squads"
+news = "Bram's squad, and you give the orders"
+tip = "Bram's squad throws well: when a big one is under 50%, fight"
+opens = ["squad", "orders"]
+quarry = "raptor"
+health = 1.67
+herd = 5
+spears = 4
+
+[[intro.hunts]]
+name = "Meat and materials"
+goal = "gather, and bring down a duckbill"
+news = "the workbench, and wood, stone and fiber to gather"
+tip = "The raptor is about: keep near the ravine and your squads"
+opens = ["bench"]
+quarry = "duckbill"
+herd = 6
+hunter = true
+spears = 3
+
+[[intro.hunts]]
+name = "The young hornface"
+goal = "net it, then stab it"
+news = "new ground, Fern flats, and a net"
+tip = "Lay the net between you and it, then let it come"
+opens = ["nets"]
+region = 1
+quarry = "hornface"
+at = [78.0, 88.0]
+health = 0.5
+warning = 1.3
+harm = 1
+herd = 4
+spears = 3
+nets = 1
+
+[[intro.hunts]]
+name = "The hornface"
+goal = "lead it over the covered pit"
+news = "a covered pit that big ones fall into"
+tip = "Let it see you up the ravine, then run back over the pit"
+opens = ["pit"]
+region = 1
+objective = true
+quarry = "hornface"
+# In the chute just past the pit, so the way back out is over it: a hornface
+# follows only what is within ten yards.
+at = [115.0, 54.0]
+health = 0.84
+warning = 1.15
+herd = 4
+spears = 3
+nets = 1
+
+[[intro.hunts]]
+name = "The flats' raptor"
+goal = "kill the raptor of Fern flats"
+news = "the longhouse builds up your squads"
+tip = "Lead it into the chute and blow the horn under the boulders"
+opens = ["longhouse"]
+region = 1
+quarry = "raptor"
+health = 1.5
+herd = 5
+spears = 3
+nets = 1
+
+[[intro.hunts]]
+name = "The snappers"
+goal = "they go for your squads, so give good orders"
+news = "every order, three for each squad"
+tip = "Tell a squad to fight when a snapper is near"
+opens = ["rules"]
+quarry = "snapper"
+at = [120.0, 90.0]
+count = 2
+herd = 5
+spears = 3
+nets = 1
 
 [hunt]
 # Duckbills in the herd.

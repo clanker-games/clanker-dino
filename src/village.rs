@@ -161,7 +161,7 @@ pub fn bonus(carry: &Carry, tuning: &Tuning, effect: Effect) -> u32 {
 pub fn fielded(carry: &Carry, tuning: &Tuning) -> usize {
     let all = (tuning.squads.fielded + bonus(carry, tuning, Effect::Squads) as usize)
         .min(tuning.squads.roster.len());
-    crate::intro::squad_cap(carry).map_or(all, |cap| all.min(cap))
+    crate::intro::squad_cap(carry, tuning).map_or(all, |cap| all.min(cap))
 }
 
 /// What the village gathered while the hunt was out: a team's `gather` for
@@ -243,7 +243,7 @@ pub fn upgrade(world: &mut World, n: usize, events: &mut Vec<Event>) -> bool {
     }
     if up.effect == Effect::Squads {
         // The new squad's leader and members come from the people at home.
-        world.plan.fielded = fielded(&world.carry, &world.tuning);
+        crate::intro::open_plan(&mut world.plan, &world.carry, &world.tuning);
         fill(&mut world.carry, &world.tuning);
     }
     events.push(Event::Upgraded {
@@ -368,7 +368,7 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input) -> Step {
     }
     if (pressed.start || pressed.a)
         && let Some(n) = station_at(world)
-        && crate::intro::station_open(&world.carry, world.tuning.village.stations[n].kind).is_ok()
+        && crate::intro::station_open(world, world.tuning.village.stations[n].kind)
     {
         return Step::Open(n);
     }
@@ -438,15 +438,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let here = station_at(world);
     for (i, s) in t.stations.iter().enumerate() {
         let r = rect_of(s.area);
-        let open = crate::intro::station_open(&world.carry, s.kind).is_ok();
-        mat(d, r, here == Some(i) && open, i as u32);
-        if !open {
-            // Shut for now: the mat in shadow, its name dim.
-            d.round_rect(r, 2.0, Color::hex(0x101810).with_alpha(140))
-                .tag("station_shut", i as u32);
+        // A station not open yet has its things about it, but no mat to stand
+        // on and no name: the player meets it when there is a use for it.
+        if !crate::intro::station_open(world, s.kind) {
+            continue;
         }
-        let color = if open { ink } else { Color::hex(0x8a8670) };
-        d.text(vec2(r.x, r.y - 10.0), s.name.clone(), color)
+        mat(d, r, here == Some(i), i as u32);
+        d.text(vec2(r.x, r.y - 10.0), s.name.clone(), ink)
             .tag("station_name", i as u32);
     }
     // The gate: two carved posts where the trail leaves, a beam hung with
@@ -748,20 +746,35 @@ pub fn draw_hud(world: &World, d: &mut DrawList) {
         .take(world.plan.fielded)
         .map(|(n, k)| format!("{} {}/{}", k.leader, k.members, size(c, &world.tuning, n)))
         .collect();
-    let mut line = format!("{} at home", c.population);
-    if c.fallen > 0 {
-        line.push_str(&format!(", {} fallen", c.fallen));
-    }
-    line.push_str(&format!(". Squads: {}", crews.join(", ")));
+    // On the opening hunts' ladder, the next hunt; its squads once there are
+    // any. After it, the people.
+    let line = if let Some(hunt) = world.opening() {
+        let mut line = format!("Next hunt: {}", hunt.name);
+        if !crews.is_empty() {
+            line.push_str(&format!(". Squads: {}", crews.join(", ")));
+        }
+        line
+    } else {
+        let mut line = format!("{} at home", c.population);
+        if c.fallen > 0 {
+            line.push_str(&format!(", {} fallen", c.fallen));
+        }
+        line.push_str(&format!(". Squads: {}", crews.join(", ")));
+        line
+    };
     d.text(vec2(6.0, 4.0), line, ink).tag("village_line", 0);
-    let help = match station_at(world) {
+    let help = match station_at(world)
+        .filter(|n| crate::intro::station_open(world, world.tuning.village.stations[*n].kind))
+    {
         Some(n) => {
             let s = &world.tuning.village.stations[n];
-            match crate::intro::station_open(c, s.kind) {
-                Ok(()) => format!("{{start}}: the {}.", s.name.to_lowercase()),
-                Err(when) => format!("The {} opens {when}.", s.name.to_lowercase()),
-            }
+            format!("{{start}}: the {}.", s.name.to_lowercase())
         }
+        // The ladder's own line says what the hunt is for.
+        None if world.opening().is_some() => world
+            .opening()
+            .map(|h| crate::hud::capital(&h.goal))
+            .unwrap_or_default(),
         None if c.lessons.now(crate::intro::VILLAGE).is_some() => String::new(),
         None => "Walk to a mat and press {start}. The east gate leads out to hunt.".to_string(),
     };

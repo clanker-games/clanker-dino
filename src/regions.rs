@@ -172,6 +172,10 @@ impl Tuning {
 /// there is a next.
 pub fn onward(world: &World) -> Option<Vec2> {
     let r = world.carry.region;
+    // The opening hunts each have their own place; the trail waits.
+    if world.rung.is_some() {
+        return None;
+    }
     if r + 1 >= world.tuning.regions.len() || !world.carry.done(r) {
         return None;
     }
@@ -200,7 +204,7 @@ pub fn pick(world: &mut World, by: i32) {
     let n = list.len() as i32;
     let r = list[(at + by).rem_euclid(n) as usize];
     world.carry.region = r;
-    world.tuning.enter(r);
+    crate::intro::enter(&mut world.tuning, &world.carry);
     world.carry.seen |= crate::intro::SEEN_SET_OUT;
 }
 

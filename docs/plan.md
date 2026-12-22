@@ -2,6 +2,37 @@
 
 The milestones are in `design.md`. This is where the work stands.
 
+## The opening hunts, 2026-12-22
+
+Matthew found the game still overwhelming for a new player, and asked for what the player controls to ramp up from the start, new commands coming with new hunts. Before, the first hunt had all seven keys, a raptor, a squad's three rules and every readout; only the village opened a part at a time. Now a new game is a ladder of twelve opening hunts. Each has a quarry the player cannot get with what they have, and brings the one thing that gets it:
+
+| Hunt | Quarry | What it brings | Why it is needed |
+|---|---|---|---|
+| 1 | A lame duckbill | Walk, and click to stab | It hobbles: walk up to it |
+| 2 | A quick duckbill | Space: run | It is faster than a walk |
+| 3 | The herd | Right click: throw | They are faster than a run |
+| 4 | A young raptor | X: dodge | It bites. Its crouch is long |
+| 5 | The raptor | Oru's squad and the boulders, Shift: the horn, the hunt board (to read) | The ravine's objective |
+| 6 | A big raptor, 9 health | Teska's squad and the log | The boulders alone do not finish it |
+| 7 | An old raptor, 10 health | Bram's squad, and orders: where each squad stands and its first rule | Bram's come with no order |
+| 8 | A duckbill, with the raptor about | The workbench, and materials to gather | Spears break |
+| 9 | A young hornface, on Fern flats | The net, and rope and nets at the workbench | It charges what comes near |
+| 10 | A hornface | The covered pit | The flats' objective |
+| 11 | The flats' raptor | The longhouse: three upgrades, and the gear | |
+| 12 | A pair of snappers | Every rule, condition and action | They go for the squads |
+| 13 on | As before | The other upgrades, Set out to, Hunt for and the trail on to Ash ridge | |
+
+**To change it**, edit `[[intro.hunts]]` in `tuning.toml`: a row a hunt, in order, with its quarry, how hard that is, its words and what it `opens`. Moving a word from one row's `opens` to another's teaches it earlier or later. The board needs a squad before `orders` and `horn`, and the workbench comes before `nets` and `longhouse`; a test says so if a change breaks that. The lessons' lines are in `src/intro.rs` and go with their word, though a line that names its quarry wants a look if it moves. `cargo play --set intro.start_at=5` starts a new game on the fifth hunt.
+
+- **Not open means not there.** A key that has not come does nothing; the hunt's bar shows breath from hunt 2, spears from 3, hearts from 4, the horn and squads from 5, the pouch from 8 and nets from 9; the pause and the hunt board list only the keys so far; traps, materials and stations are not in the world before their hunt, and the plan screen has only the rows that can be used. `World::open` is the one question all of it asks.
+- **Winning** goes on to the next hunt. The results say its name and what is new. **Losing** plays the same hunt again with its lesson from the start and nothing new; its quarry has 1 health less each time, down to half (`mercy`), keeps its wounds if it is the raptor, and is not warier. The village lends spears and nets if the stock is short, so nobody runs out before the workbench opens.
+- **A lure that goes cold** (the raptor gives up or runs) puts the lesson back to finding it. Before, the line went on saying to keep running with nothing behind.
+- **`0` in the village** opens everything at once, as before. A save from before this with a win keeps everything open; one with no win yet goes on at hunt 5, the lure it was playing. Its workbench is shut again until hunt 8.
+- Scenarios other than `village` have everything open, since they are for tuning and tests.
+- Defaults taken: the order and all the numbers; twelve hunts; that the first four have no squad; that Fern flats is hunt 9, reached from the village's gate and not on foot, and the trail on waits for the last; that a hunt won with only one snapper down counts.
+- Checks, `tests/intro.rs`. A newcomer bot walks to the marker, does what the line says with the keys it has been given, dodges late and sometimes not at all, and does in the village only what the lessons ask. 40 of them (reaction 0.1 to 0.4 s, missing 5% to 45%) climb all twelve: hunts 1 to 4 are never lost, hunt 5 is lost 4 times in 40 games, hunt 8 3 times, hunt 10 once, the rest never. A bot's hunts take 6 to 25 seconds, so a person's perhaps a minute or two. The campaign bots still finish every region on every seed; Fern flats, which cost the bots that dodge like people up to 14 hunts before, now cost none.
+- Not checked: a person playing it in a window. The bot aims perfectly, so the losses are the least a person would have. Pictures: `out/ramp/` (`cargo test --release --test intro -- --ignored shots`).
+
 ## Overnight pass, 2026-12-14
 
 Matthew played the v0.2 build and asked (2026-12-13, 10:37 PM ET) for a pass on getting into the game, which was far too much at once, and a fix for the hunter walking jittery sideways, then anything else useful until Monday morning. He is away, so every default below was taken without him and is listed here.
@@ -14,7 +45,7 @@ Matthew played the v0.2 build and asked (2026-12-13, 10:37 PM ET) for a pass on 
 - Defaults taken: sprint 13 → 12.5 yards a second (still faster than the raptor's 11); a diagonal walk is 94% of a straight one and a diagonal sprint 113%; the dodge is 15 yards a second for 0.42 s (was 18 for 0.35 s, the same 6.3 yards), safe for its first 0.3 s.
 - Checks, `tests/walk.rs`: the hunter stays on the same screen pixel for 40 steps every way, walking and sprinting, with and without the pointer; a diagonal moves both axes on the same steps; a straight walk moves on every second step from standing and after a turn; every tuned speed is a whole number of pixels on an even beat; the walk pose holds; a village diagonal moves both axes together. Before the fix, a diagonal with the pointer held moved the hunter on the screen on 72 of 89 steps.
 
-**An easy start (M8, `src/intro.rs`).** A new game showed everything at once: three squads with three rules each, five tabs on the plan screen, three stations, a wall of keys and a valley with a herd, a raptor and two traps, with one line on what to do. Now a new game opens small and grows as the player learns it, taught by the engine's lessons (A150) on its hint bar (A149) at the bottom of the screen, with a yellow marker that points at the place:
+**An easy start (M8, `src/intro.rs`).** (What opens when is superseded by the opening hunts above.) A new game showed everything at once: three squads with three rules each, five tabs on the plan screen, three stations, a wall of keys and a valley with a herd, a raptor and two traps, with one line on what to do. Now a new game opens small and grows as the player learns it, taught by the engine's lessons (A150) on its hint bar (A149) at the bottom of the screen, with a yellow marker that points at the place:
 
 - The first day: one squad, Oru's, and the hunt board. The lesson says to walk to the board, where a note explains Oru's first rule in words (when you blow the horn, they drop the boulders), then to walk out of the east gate.
 - The first hunt is guided a step at a time: walk toward the raptor until it comes for you, hold run into the ravine, blow the horn as it reaches the rocks, then spear it while it is stunned. A big cue in the middle of the screen says "SHIFT: HORN NOW!" while the raptor is the right distance short of the boulders, and "X: DODGE!" while it crouches to lunge at the player. Until a hunt is won, each new hunt teaches it again.

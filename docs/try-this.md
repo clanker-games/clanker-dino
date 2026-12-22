@@ -5,16 +5,14 @@ says what changed and where to see it. None of it was played in a window:
 the checks are headless tests, pictures in `out/ux/` and a bot that plays
 whole games (`cargo test --release --test campaign -- --ignored --nocapture`).
 
-1. **Start a new game.** You begin with one squad (Oru) and one trap. The bar
-   at the bottom walks you through the first hunt a step at a time: the hunt
-   board, the plan, the walk out, the horn. Press 0 in the village to skip
-   the lessons.
+1. **Start a new game.** (Changed 2026-12-22.) The first hunt is a walk and a
+   click. Each of the next eleven brings one more command or system; the
+   table is at the top of `docs/plan.md`. Press 0 in the village to skip them,
+   or start on a later one with `cargo play --set intro.start_at=5`.
 2. **Walk sideways.** The jitter should be gone: the view now moves in whole
    pixels with the hunter. This was in the game, not the engine.
-3. **Win the first hunt.** A panel says what came home, what each trap did,
-   who fell and one tip. The village opens as you go, each part with a short
-   lesson: the workbench and crafting after the first hunt, the longhouse
-   and Teska's squad after the first win, Bram's after the second.
+3. **Win a hunt.** A panel says what came home, what each trap did, who fell,
+   and what the next hunt brings, or after a loss one tip.
 4. **Press Enter on a hunt.** It pauses and shows the keys, the goal and a
    small map: you, your squads, the traps, the trails. No dinosaurs on it.
 5. **Look at the ground.** Dinosaurs leave tracks that fade over about 24

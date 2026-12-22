@@ -205,6 +205,13 @@ pub struct Carry {
     /// What the player has opened in the village, as `intro::SEEN_` bits.
     #[serde(default)]
     pub seen: u32,
+    /// The rung of the opening hunts' ladder this game is on, from 0, or past
+    /// its last; None in a save from before it (src/intro.rs).
+    #[serde(default)]
+    pub stage: Option<usize>,
+    /// Losses on this rung.
+    #[serde(default)]
+    pub stumbles: u32,
 }
 
 impl Carry {
@@ -242,10 +249,9 @@ impl Carry {
     /// The start of a new game as a player has it: everything of
     /// [`Carry::new`], opened a little at a time with lessons.
     pub fn new_game(tuning: &Tuning) -> Carry {
-        Carry {
-            intro: true,
-            ..Carry::new(tuning)
-        }
+        let mut carry = Carry::new(tuning);
+        intro::begin(&mut carry, tuning);
+        carry
     }
 
     /// The region hunted now, as the village knows it.
@@ -443,6 +449,10 @@ pub struct World {
     pub camera: Vec2,
     pub ids: Ids,
     pub carry: Carry,
+    /// The rung of the opening hunts this hunt, or this stay in the village,
+    /// is on: what is open goes by it. None with everything open.
+    #[serde(default)]
+    pub rung: Option<usize>,
     /// Steps since the horn last sounded, or None.
     pub horn_ago: Option<u32>,
     /// Spears in the hunt: carried, on the ground, flying and stuck. The
@@ -479,11 +489,18 @@ impl World {
         plan: Option<Plan>,
         start: &str,
     ) -> World {
-        let mut tuning = tuning;
-        tuning.enter(carry.region);
-        let mut plan = plan.unwrap_or_else(|| Plan::new(&tuning));
-        plan.fielded = village::fielded(&carry, &tuning);
-        plan.open = intro::extra_tabs(&carry);
+        let (mut tuning, mut carry) = (tuning, carry);
+        intro::settle(&mut carry, &tuning);
+        intro::enter(&mut tuning, &carry);
+        let rung = intro::rung(&carry, &tuning);
+        let mut plan = plan.unwrap_or_else(|| {
+            let mut plan = Plan::new(&tuning);
+            if rung.is_some() {
+                intro::new_plan(&mut plan, &tuning);
+            }
+            plan
+        });
+        intro::open_plan(&mut plan, &carry, &tuning);
         if plan.tab >= plan.tabs() {
             plan.tab = 0;
         }
@@ -510,6 +527,7 @@ impl World {
             camera: Vec2::ZERO,
             ids: Ids::new(),
             carry,
+            rung,
             horn_ago: None,
             spears_total: 0,
             prev_input: Input::NONE,
@@ -533,7 +551,7 @@ impl World {
     pub fn start_hunt(&mut self, events: &mut Vec<Event>) {
         let seed = u64::from(self.rng.u32()) | (u64::from(self.rng.u32()) << 32);
         let mut carry = self.carry.clone();
-        intro::new_hunt(&mut carry);
+        intro::new_hunt(&mut carry, &self.tuning);
         let plan = self.plan.clone();
         let tuning = self.tuning.clone();
         let prev = self.prev_input;
@@ -587,6 +605,9 @@ impl World {
     /// The species the hunt here is after: the region's quarry (M6), or,
     /// once its objective is done, what the hunt board set it to.
     pub fn quarry(&self) -> Species {
+        if let Some(hunt) = self.opening() {
+            return hunt.quarry;
+        }
         let r = self.carry.region;
         let own = self
             .tuning
@@ -656,7 +677,10 @@ impl World {
         for i in 0..self.dinos.len() {
             let roll = self.rng.f32();
             let species = self.dinos[i].species;
-            let row = self.tuning.species.of(species).clone();
+            let mut row = self.tuning.species.of(species).clone();
+            if let Some(ease) = self.dinos[i].ease {
+                ease.apply(&mut row);
+            }
             let ctx = dinos::Ctx {
                 player,
                 members: &members,
@@ -826,8 +850,11 @@ impl World {
             here.raptor_health = None;
             here.raptor_spears = 0;
             here.raptor_scars = 0;
-            let first = !here.done;
-            here.done = true;
+            // An opening hunt does the region's objective only when it says.
+            let objective = self.opening().is_none_or(|h| h.objective);
+            let here = self.carry.here_mut();
+            let first = objective && !here.done;
+            here.done |= objective;
             events.push(Event::HuntWon);
             if first {
                 events.push(Event::ObjectiveDone {
@@ -843,9 +870,10 @@ impl World {
             self.carry.lost += 1;
             events.push(Event::HuntLost);
         }
+        let hunter = self.tuning.hunter(self.carry.region);
         let carried = self
             .raptor()
-            .filter(|r| r.alive())
+            .filter(|r| r.alive() && r.species == hunter)
             .map(|r| (r.health, r.max_health, r.spears));
         if let Some((health, max, spears)) = carried {
             let here = self.carry.here_mut();
@@ -855,6 +883,7 @@ impl World {
             here.raptor_health = Some(health);
             here.raptor_spears = spears;
         }
+        intro::after_hunt(self, ending);
     }
 
     /// The trail on: the hunt here ends as if turned back, without the
@@ -931,7 +960,12 @@ impl Game for World {
 
     fn new(seed: u64, tuning: Tuning) -> Self {
         let start = tuning.start.clone();
-        let carry = Carry::new_game(&tuning);
+        // A new game opens small; a scenario to tune or test has everything.
+        let carry = if start == "village" {
+            Carry::new_game(&tuning)
+        } else {
+            Carry::new(&tuning)
+        };
         World::begin(seed, tuning, carry, None, &start)
     }
 
@@ -1068,7 +1102,7 @@ impl Game for World {
 
     /// The plan screen, with the village and the plan put back.
     fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<Self, String> {
-        let kept: Kept = save.read()?;
+        let mut kept: Kept = save.read()?;
         if kept.plan.len() != tuning.squads.roster.len() {
             return Err(format!(
                 "the save has plans for {} squads, and the village has {}",
@@ -1076,6 +1110,7 @@ impl Game for World {
                 tuning.squads.roster.len()
             ));
         }
+        intro::migrate(&mut kept.carry, &tuning);
         let mut plan = Plan::new(&tuning);
         plan.squads = kept.plan;
         plan.back = true;
@@ -1091,6 +1126,7 @@ impl Game for World {
     fn set_tuning(&mut self, tuning: Tuning) {
         self.tuning = tuning;
         self.tuning.enter(self.carry.region);
+        intro::close_traps(&mut self.tuning, self.rung);
     }
 
     fn check_invariants(&self) -> Result<(), String> {

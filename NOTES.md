@@ -11,9 +11,19 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- A new game now starts with a walk, a click and one lame duckbill. Each of the first twelve hunts has its own quarry and brings one new thing: running, throwing, dodging, the horn and your first squad, the log, giving orders, the workbench, the net, the pit, the longhouse, then every order.
+- Lose one of those hunts and you play it again with a slightly weaker quarry, and the village lends you spears if you are out.
+- Press 0 in the village to skip them and have everything at once. A game you have already won a hunt in keeps everything it had.
+
 ## Interface
 
+- The screen shows only what you have so far: a key, a readout, a trap or a village station is not there until the hunt that brings it.
+- After each opening hunt, the results say what the next one is and what is new in it.
+- The hunt board says how to give a squad its first order.
+
 ## Fixes
+
+- If the raptor gives up while you lead it, the line at the bottom says to go and find it again instead of to keep running.
 
 # v0.3 · 2026-12-14
 

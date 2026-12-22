@@ -7,7 +7,7 @@
 
 use engine::prelude::*;
 
-use crate::plan::{HUNT_KEYS, squad_color};
+use crate::plan::{hunt_keys, squad_color};
 use crate::{Phase, World, YARD, pt, rect_of};
 
 /// The pause panel.
@@ -32,21 +32,14 @@ pub fn toggle(world: &mut World, start: bool) -> bool {
 
 /// The lines under the title: the hunt, its keys, and the way out.
 pub fn lines(world: &World) -> Vec<String> {
-    let r = world.carry.region;
     let mut out = Vec::new();
-    if let Some(region) = world.tuning.regions.get(r) {
-        let what = if world.carry.done(r) {
-            format!("hunt a {}", world.quarry().name())
-        } else {
-            region.objective.clone()
-        };
-        out.push(format!("{}: {what}", region.name));
-    }
+    let (name, what) = world.hunt_goal();
+    out.push(format!("{name}: {what}"));
     if !world.tuning.valley.mires.is_empty() {
         out.push("Tar slows anyone in it, dinosaurs too".to_string());
     }
     out.push(String::new());
-    out.extend(HUNT_KEYS.iter().map(|k| (*k).to_string()));
+    out.extend(hunt_keys(world).into_iter().map(str::to_string));
     out.push(String::new());
     out.push("Walk back down the trail home to give up".to_string());
     out
@@ -173,7 +166,9 @@ fn draw_map(world: &World, d: &mut DrawList) {
     let dim = Color::hex(0xc8b890);
     d.text(vec2(frame.x, frame.y - 14.0), "You are the white dot", dim)
         .tag("pause_map", 3);
-    let key = if v.mires.is_empty() {
+    let key = if world.tuning.traps.is_empty() {
+        ""
+    } else if v.mires.is_empty() {
         "Orange boxes: traps"
     } else {
         "Box: trap. Black: tar"

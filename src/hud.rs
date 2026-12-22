@@ -3,6 +3,7 @@
 
 use engine::prelude::*;
 
+use crate::intro::Tool;
 use crate::squads::Doing;
 use crate::{Phase, World};
 
@@ -17,12 +18,19 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let dim = Color::hex(0x8a8670);
     let p = &world.player;
     let t = &world.tuning.player;
-    d.rect(
-        Rect::new(0.0, 0.0, 640.0, height(world)),
-        Color::hex(0x101810).with_alpha(150),
-    )
-    .tag("hud", 0);
-    for i in 0..t.health {
+    // Each readout is there once it is of use (src/intro.rs): health once
+    // something bites, the breath once there is running, and so on. The bar
+    // behind them comes with the first.
+    let open = |tool| world.open(tool);
+    if open(Tool::Run) {
+        d.rect(
+            Rect::new(0.0, 0.0, 640.0, height(world)),
+            Color::hex(0x101810).with_alpha(150),
+        )
+        .tag("hud", 0);
+    }
+    let hearts = if open(Tool::Dodge) { t.health } else { 0 };
+    for i in 0..hearts {
         let color = if i < p.health {
             Color::hex(0xd4594a)
         } else {
@@ -31,23 +39,29 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.circle(vec2(12.0 + i as f32 * 12.0, 10.0), 4.0, color)
             .tag("health", i);
     }
-    let x = 20.0 + t.health as f32 * 12.0;
-    d.rect(Rect::new(x, 7.0, 60.0, 6.0), Color::hex(0x3a3a30))
-        .tag("stamina", 0);
-    let k = (p.stamina / t.stamina.max(1.0)).clamp(0.0, 1.0);
-    d.rect(Rect::new(x, 7.0, 60.0 * k, 6.0), Color::hex(0xc8b860))
-        .tag("stamina", 1);
-    d.text(vec2(x + 4.0, 17.0), "run", dim).tag("stamina", 2);
+    let x = if hearts > 0 { 20.0 } else { 6.0 } + hearts as f32 * 12.0;
+    if open(Tool::Run) {
+        d.rect(Rect::new(x, 7.0, 60.0, 6.0), Color::hex(0x3a3a30))
+            .tag("stamina", 0);
+        let k = (p.stamina / t.stamina.max(1.0)).clamp(0.0, 1.0);
+        d.rect(Rect::new(x, 7.0, 60.0 * k, 6.0), Color::hex(0xc8b860))
+            .tag("stamina", 1);
+        d.text(vec2(x + 4.0, 17.0), "run", dim).tag("stamina", 2);
+    }
     // The gear: what is left in hand, and the horn with its wait as a bar.
     let gear = x + 74.0;
-    d.text(vec2(gear, 6.0), format!("Spears {}", p.spears), ink)
-        .tag("spears", 0);
-    d.text(
-        vec2(gear + 80.0, 6.0),
-        format!("Nets {}", p.nets),
-        if p.nets > 0 { ink } else { dim },
-    )
-    .tag("nets", 0);
+    if open(Tool::Throw) {
+        d.text(vec2(gear, 6.0), format!("Spears {}", p.spears), ink)
+            .tag("spears", 0);
+    }
+    if open(Tool::Nets) {
+        d.text(
+            vec2(gear + 80.0, 6.0),
+            format!("Nets {}", p.nets),
+            if p.nets > 0 { ink } else { dim },
+        )
+        .tag("nets", 0);
+    }
     let gap = crate::steps(world.tuning.player.horn_gap).max(1) as f32;
     let ready = 1.0 - (p.horn_wait as f32 / gap).clamp(0.0, 1.0);
     let (horn, color) = if p.horn_wait == 0 {
@@ -55,7 +69,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     } else {
         ("Horn", dim)
     };
-    d.text(vec2(gear, 18.0), horn, color).tag("horn", 0);
+    if open(Tool::Horn) {
+        d.text(vec2(gear, 18.0), horn, color).tag("horn", 0);
+    }
     if p.horn_wait > 0 {
         d.rect(
             Rect::new(gear + 40.0, 20.0, 40.0, 4.0),
@@ -68,7 +84,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         )
         .tag("horn", 1);
     }
-    if !world.pouch.is_empty() {
+    if !world.pouch.is_empty() && open(Tool::Bench) {
         let mut text = format!("Pouch: {}", world.pouch.text());
         text.truncate(28);
         d.text(vec2(gear + 104.0, 18.0), text, ink).tag("pouch", 0);
@@ -121,7 +137,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let r = world.carry.region;
     let taught = crate::intro::draw_hunt(world, d);
     if let Some(region) = world.tuning.regions.get(r).filter(|_| !taught) {
-        let line = if world.carry.done(r) {
+        let line = if world.opening().is_some() {
+            let (name, goal) = world.hunt_goal();
+            format!("{name}: {goal}")
+        } else if world.carry.done(r) {
             if world.quarry() == region.quarry {
                 format!("{}: objective done", region.name)
             } else {
@@ -151,7 +170,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 .tag("pause_hint", 1);
         }
     }
-    if !taught && crate::intro::cue(world).is_none() {
+    // An opening hunt's name shows over its lesson too; the lesson is at the
+    // bottom.
+    if (!taught || world.opening().is_some()) && crate::intro::cue(world).is_none() {
         arrival(world, d);
     }
     let banner = match world.phase {
@@ -199,23 +220,12 @@ pub fn arrival(world: &World, d: &mut DrawList) {
     if world.phase_time >= shown {
         return;
     }
-    let Some(region) = world.tuning.regions.get(world.carry.region) else {
-        return;
-    };
     let fade = crate::steps(1.0) as f32;
     let left = (shown - world.phase_time) as f32;
     let k = (left / fade).clamp(0.0, 1.0);
     let alpha = |a: f32| (a * k).round() as u8;
-    let name = region.name.to_uppercase();
-    let goal = if world.carry.done(world.carry.region) {
-        format!("Hunt a {}", world.quarry().name())
-    } else {
-        let mut o = region.objective.clone();
-        if let Some(c) = o.get(..1) {
-            o = c.to_uppercase() + &o[1..];
-        }
-        o
-    };
+    let (name, goal) = world.hunt_goal();
+    let (name, goal) = (name.to_uppercase(), capital(&goal));
     let wide = (name.len() as f32 * 16.0).max(goal.len() as f32 * 8.0) + 24.0;
     let r = Rect::new(320.0 - wide / 2.0, 58.0, wide, 40.0);
     d.round_rect(r, 4.0, Color::hex(0x101810).with_alpha(alpha(170.0)))
@@ -235,4 +245,13 @@ pub fn arrival(world: &World, d: &mut DrawList) {
         Color::hex(0xc8b860).with_alpha(alpha(255.0)),
     )
     .tag("arrival", 2);
+}
+
+/// `text` with its first letter a capital.
+pub fn capital(text: &str) -> String {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map(|c| c.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
 }

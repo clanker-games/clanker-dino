@@ -30,9 +30,9 @@ fn the_game_opens_in_the_village_and_the_gate_starts_the_hunt() {
             .iter()
             .any(|e| matches!(e, dino::Event::HuntStarted { hunt: 1 }))
     );
-    // A new game's first hunt takes one squad, Oru's (src/intro.rs).
-    assert_eq!(world.squads.len(), 1);
-    assert_eq!(world.dinos.len() as u32, world.tuning.hunt.herd + 1);
+    // A new game's first hunt is the hunter and one duckbill (src/intro.rs).
+    assert_eq!(world.squads.len(), 0);
+    assert_eq!(world.dinos.len(), 1);
 }
 
 #[test]
@@ -93,4 +93,5 @@ fn random_input_never_breaks_a_rule() {
     fuzz_from("duel", 13);
     fuzz_from("ravine", 17);
     fuzz_from("gap", 19);
+    fuzz_from("village", 23);
 }

@@ -217,6 +217,10 @@ fn tick_down(n: &mut u32) {
 /// One step of the player: aim, move, the spear, the horn.
 pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<Event>) {
     let t = world.tuning.player.clone();
+    // What the opening hunts have not brought yet does nothing.
+    let (mut input, mut pressed) = (*input, *pressed);
+    crate::intro::mask(world, &mut input);
+    crate::intro::mask(world, &mut pressed);
     let p = &mut world.player;
     if p.down {
         return;

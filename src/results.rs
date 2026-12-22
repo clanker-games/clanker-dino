@@ -7,6 +7,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::dinos::Species;
+use crate::intro::Tool;
 use crate::stock::Stock;
 use crate::{Event, World};
 
@@ -46,6 +47,22 @@ pub struct Results {
     pub quarry: (Species, u32, u32),
     /// What to try next, after a loss.
     pub tip: Option<String>,
+    /// After an opening hunt won, the next one and what it brings.
+    #[serde(default)]
+    pub next: Vec<String>,
+    /// Whether the stock and the squads are of any use yet (src/intro.rs):
+    /// their lines are left out before.
+    #[serde(default = "yes")]
+    pub stock: bool,
+    #[serde(default = "yes")]
+    pub squads: bool,
+    /// Whether anything yet could hurt the hunter.
+    #[serde(default = "yes")]
+    pub bites: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// The results panel's width and place across; its height follows its lines,
@@ -140,9 +157,19 @@ pub fn of(world: &World, won: bool, home: &Stock) -> Results {
             q.map_or(0, |d| d.max_health),
         ),
         tip: None,
+        next: Vec::new(),
+        stock: world.open(Tool::Bench),
+        squads: world.open(Tool::Squad),
+        bites: world.open(Tool::Dodge),
     };
-    if !won {
-        r.tip = Some(tip(world, &r));
+    if won {
+        r.next = crate::intro::next_lines(world);
+    } else {
+        // An opening hunt's own tip names only what is open.
+        r.tip = Some(match world.opening() {
+            Some(hunt) => hunt.tip.clone(),
+            None => tip(world, &r),
+        });
     }
     r
 }
@@ -181,20 +208,23 @@ fn tip(world: &World, r: &Results) -> String {
 pub fn lines(r: &Results) -> Vec<String> {
     let (quarry, health, max) = r.quarry;
     let mut out = Vec::new();
-    out.push(format!(
-        "Took {}:{:02}. You ended with {} of {} health",
-        r.seconds / 60,
-        r.seconds % 60,
-        r.health.0,
-        r.health.1
-    ));
+    let mut took = format!("Took {}:{:02}", r.seconds / 60, r.seconds % 60);
+    if r.bites {
+        took.push_str(&format!(
+            ". You ended with {} of {} health",
+            r.health.0, r.health.1
+        ));
+    }
+    out.push(took);
     if !r.won && max > 0 {
         out.push(format!(
             "The {} got away with {health} of {max} health",
             quarry.name()
         ));
     }
-    out.push(format!("Home: {}", r.home.text()));
+    if r.stock {
+        out.push(format!("Home: {}", r.home.text()));
+    }
     let mut lost = Vec::new();
     if r.broken > 0 {
         lost.push(format!("{} broken", count(r.broken, "spear")));
@@ -202,20 +232,26 @@ pub fn lines(r: &Results) -> Vec<String> {
     if r.left > 0 {
         lost.push(format!("{} left behind", count(r.left, "spear")));
     }
-    if r.dropped != Stock::default() {
+    if r.stock && r.dropped != Stock::default() {
         lost.push(format!("dropped {}", r.dropped.text()));
     }
     if !lost.is_empty() {
         out.push(format!("Lost: {}", lost.join(", ")));
     }
     out.extend(r.traps.iter().cloned());
-    if r.fallen.is_empty() {
+    if !r.squads {
+        // Nobody else was out.
+    } else if r.fallen.is_empty() {
         out.push("Every squad came back whole".to_string());
     } else {
         out.extend(r.fallen.iter().cloned());
     }
     if let Some(tip) = &r.tip {
         out.push(format!("Next time: {tip}"));
+    }
+    if !r.next.is_empty() {
+        out.push(String::new());
+        out.extend(r.next.iter().cloned());
     }
     out.iter().flat_map(|l| wrap(l)).collect()
 }
@@ -275,7 +311,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let mut tip = false;
     for line in shown {
         tip |= line.starts_with("Next time");
-        let color = if line.starts_with("Next time") || (tip && line.starts_with("  ")) {
+        tip |= line.starts_with("New: ");
+        let color = if line.starts_with("Next hunt")
+            || line.starts_with("New: ")
+            || line.starts_with("Every command")
+            || line.starts_with("Next time")
+            || (tip && line.starts_with("  "))
+        {
             gold
         } else if line.starts_with("Home") {
             text

@@ -216,6 +216,29 @@ pub struct Dino {
     /// pasture when unset (M6).
     #[serde(default)]
     pub area: Option<(Vec2, f32)>,
+    /// Easier than its row: the quarry of an opening hunt (src/intro.rs).
+    #[serde(default)]
+    pub ease: Option<Ease>,
+}
+
+/// What an opening hunt makes of its quarry's row.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Ease {
+    /// Its speed in flight and in the chase, times its row's.
+    pub pace: f32,
+    /// How long it shows its move before it makes it, times its row's.
+    pub warning: f32,
+    /// The most harm its move does.
+    pub harm: u32,
+}
+
+impl Ease {
+    pub fn apply(self, row: &mut SpeciesTuning) {
+        row.flee *= self.pace;
+        row.chase *= self.pace;
+        row.telegraph *= self.warning;
+        row.harm = row.harm.min(self.harm);
+    }
 }
 
 impl Dino {
@@ -241,6 +264,7 @@ impl Dino {
             last: pos,
             meat: 0,
             area: None,
+            ease: None,
         }
     }
 

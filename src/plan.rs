@@ -15,6 +15,7 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::intro::Tool;
 use crate::squads::{Rule, SquadPlan, SquadsTuning, Then, When};
 use crate::stock;
 use crate::{Event, Tuning, World, pt, rect_of};
@@ -41,10 +42,28 @@ pub struct Plan {
     /// a new player learns (src/intro.rs).
     #[serde(default = "two")]
     pub open: usize,
+    /// Whether the squads' places can be changed, and how many of their rules
+    /// (src/intro.rs); what cannot has no row.
+    #[serde(default = "yes")]
+    pub places: bool,
+    #[serde(default = "every")]
+    pub orders: usize,
+    /// The gear rows of the village tab that are open, of its four.
+    #[serde(default = "four")]
+    pub gear: usize,
 }
 
 fn two() -> usize {
     2
+}
+fn four() -> usize {
+    4
+}
+fn yes() -> bool {
+    true
+}
+fn every() -> usize {
+    usize::MAX
 }
 
 /// The row of the squad tabs.
@@ -81,6 +100,9 @@ impl Plan {
             back: false,
             fielded: all.squads.fielded.min(all.squads.roster.len()),
             open: 2,
+            places: true,
+            orders: usize::MAX,
+            gear: 4,
         }
     }
 
@@ -139,9 +161,17 @@ impl Plan {
             return 1 + self.crafts + 1;
         }
         if self.on_village() {
-            return 1 + self.ups + 4 + 1;
+            return 1 + self.ups + self.gear + 1;
         }
-        2 + self.shown().map_or(0, |p| p.rules.len()) * 2 + 1
+        if !self.places {
+            return 2;
+        }
+        2 + self.rules_open() * 2 + 1
+    }
+
+    /// Rules of the squad shown that have rows.
+    pub fn rules_open(&self) -> usize {
+        self.shown().map_or(0, |p| p.rules.len()).min(self.orders)
     }
 
     pub fn on_start(&self) -> bool {
@@ -150,7 +180,8 @@ impl Plan {
 
     /// The rule a row is part of, and whether it is the rule's action.
     pub fn rule_of(&self, row: usize) -> Option<(usize, bool)> {
-        let rules = self.shown()?.rules.len();
+        self.shown()?;
+        let rules = if self.places { self.rules_open() } else { 0 };
         (row >= 2 && row < 2 + rules * 2).then(|| ((row - 2) / 2, !(row - 2).is_multiple_of(2)))
     }
 }
@@ -175,6 +206,7 @@ fn cycle<T: PartialEq + Copy>(list: &[T], now: T, by: i32) -> T {
 /// Changes the value on `row` by `by`.
 fn change(world: &mut World, row: usize, by: i32) {
     let tuning = world.tuning.squads.clone();
+    let (whens, thens) = crate::intro::orders(world);
     let plan = &mut world.plan;
     let tabs = plan.tabs() as i32;
     if row == TAB_ROW {
@@ -214,9 +246,9 @@ fn change(world: &mut World, row: usize, by: i32) {
     } else if let Some((rule, then)) = pick {
         let rule = &mut squad.rules[rule];
         if then {
-            rule.then = cycle(&Then::ALL, rule.then, by);
+            rule.then = cycle(&thens, rule.then, by);
         } else {
-            rule.when = cycle(&whens(&tuning), rule.when, by);
+            rule.when = cycle(&whens, rule.when, by);
         }
     }
 }
@@ -301,7 +333,7 @@ pub fn step(world: &mut World, input: &Input, pressed: &Input, events: &mut Vec<
         return pressed.start;
     }
     let rule = world.plan.rule_of(world.plan.row);
-    if input.shift && (pressed.up || pressed.down) {
+    if input.shift && (pressed.up || pressed.down) && world.plan.rules_open() > 1 {
         // Shift moves the picked rule, and the cursor with it.
         if let Some((n, then)) = rule {
             let by = if pressed.up { -1 } else { 1 };
@@ -341,7 +373,8 @@ fn click(world: &mut World, p: Vec2, events: &mut Vec<Event>) -> bool {
         .squads
         .spots
         .iter()
-        .position(|s| on_map(s.at).distance(p) <= 6.0);
+        .position(|s| on_map(s.at).distance(p) <= 6.0)
+        .filter(|_| world.plan.places);
     if let Some(spot) = spot
         && world.plan.shown().is_some()
     {
@@ -660,15 +693,13 @@ fn draw_squad(world: &World, d: &mut DrawList) {
         )
         .tag("plan_value", i as u32);
     }
-    let top = row_at(plan, rows - 2) + 20.0;
-    if let Some(note) = crate::intro::plan_note(world) {
-        words_box(
-            "How the first hunt goes",
-            &[note.to_string()],
-            top,
-            "plan_note",
-            d,
-        );
+    let top = if rows > 2 {
+        row_at(plan, rows - 2) + 20.0
+    } else {
+        ROWS_Y + 6.0
+    };
+    if let Some((heading, note)) = crate::intro::plan_note(world) {
+        words_box(heading, &[note.to_string()], top, "plan_note", d);
         return;
     }
     let said: Vec<String> = squad
@@ -698,7 +729,14 @@ fn draw_craft(world: &World, d: &mut DrawList) {
         d.text(vec2(16.0, 50.0 + k as f32 * 10.0), line.as_str(), DIM)
             .tag("plan_stock", k as u32);
     }
-    for (n, recipe) in world.tuning.stock.recipes.iter().enumerate() {
+    for (n, recipe) in world
+        .tuning
+        .stock
+        .recipes
+        .iter()
+        .enumerate()
+        .take(plan.crafts)
+    {
         let i = n + 1;
         cursor(world, i, d);
         let y = row_at(plan, i);
@@ -723,7 +761,12 @@ fn draw_craft(world: &World, d: &mut DrawList) {
     let top = row_at(plan, plan.rows() - 2) + 20.0;
     words_box(
         "At the workbench",
-        &["Pick a row and press {a} or right, or click it, to make one. Spears break on hard hides; nets hold a dinosaur still.".to_string()],
+        &[if world.open(Tool::Nets) {
+            "Pick a row and press {a} or right, or click it, to make one. Spears break on hard hides; nets hold a dinosaur still."
+        } else {
+            "Press {a} or right, or click the row, to make a spear. Now and then a spear you throw breaks."
+        }
+        .to_string()],
         top,
         "plan_words",
         d,
@@ -782,7 +825,7 @@ fn draw_village(world: &World, d: &mut DrawList) {
     d.text(vec2(28.0, 62.0), "Upgrade", DIM).tag("plan_head", 0);
     d.text(vec2(UP_X, 62.0), "Next level costs", DIM)
         .tag("plan_head", 1);
-    for (n, up) in t.village.upgrades.iter().enumerate() {
+    for (n, up) in t.village.upgrades.iter().enumerate().take(plan.ups) {
         let i = n + 1;
         cursor(world, i, d);
         let y = row_at(plan, i);
@@ -810,7 +853,10 @@ fn draw_village(world: &World, d: &mut DrawList) {
         (plan.nets_row(), "Take nets"),
         (plan.region_row(), "Set out to"),
         (plan.hunt_row(), "Hunt for"),
-    ] {
+    ]
+    .into_iter()
+    .take(plan.gear)
+    {
         cursor(world, i, d);
         let y = row_at(plan, i);
         d.text(vec2(28.0, y), label, DIM).tag("plan_row", i as u32);
@@ -829,10 +875,12 @@ fn draw_village(world: &World, d: &mut DrawList) {
             .tag("plan_value", i as u32);
     }
     if let Some((heading, said)) = village_words(world) {
-        let top = row_at(plan, plan.hunt_row()) + 14.0;
+        let top = row_at(plan, plan.rows() - 2) + 14.0;
         words_box(&heading, &said, top, "plan_village_words", d);
     }
-    draw_regions(world, d);
+    if world.rung.is_none() {
+        draw_regions(world, d);
+    }
 }
 
 /// What the picked row on the longhouse's tab does, in words: its heading
@@ -899,10 +947,23 @@ fn draw_side(world: &World, d: &mut DrawList) {
     let c = &world.carry;
     let mut lines = Vec::new();
     let (spears, nets) = crate::village::taken(c, &world.tuning);
-    lines.push(format!(
-        "The hunt takes {spears} of {} spears, {nets} of {} nets.",
-        c.stock.spears, c.stock.nets
-    ));
+    lines.push(if let Some(hunt) = world.opening() {
+        // With what the village lends.
+        let count = |item: stock::Item, n: u32, lent: u32| item.count(n.max(lent));
+        let mut line = format!(
+            "The hunt takes {}",
+            count(stock::Item::Spear, spears, hunt.spears)
+        );
+        if world.open(Tool::Nets) {
+            line.push_str(&format!(", {}", count(stock::Item::Net, nets, hunt.nets)));
+        }
+        line + "."
+    } else {
+        format!(
+            "The hunt takes {spears} of {} spears, {nets} of {} nets.",
+            c.stock.spears, c.stock.nets
+        )
+    });
     let here = c.here();
     if let Some(h) = here.raptor_health {
         lines.push(format!(
@@ -918,7 +979,7 @@ fn draw_side(world: &World, d: &mut DrawList) {
         y += 10.0;
     }
     draw_legend(world, y + 6.0, d);
-    let keys = std::iter::once("On the hunt").chain(HUNT_KEYS);
+    let keys = std::iter::once("On the hunt").chain(hunt_keys(world));
     let top = 252.0;
     for (k, line) in keys.enumerate() {
         let color = if k == 0 { PICK } else { DIM };
@@ -953,35 +1014,49 @@ fn draw_legend(world: &World, top: f32, d: &mut DrawList) {
             .tag("plan_legend", 1);
         y += 11.0;
     }
+    if !world.plan.places {
+        return;
+    }
     d.circle(vec2(x, y + 4.0), 2.0, DIM).tag("plan_legend", 2);
     d.text(vec2(RIGHT_X + 12.0, y), "another place to stand", DIM)
         .tag("plan_legend", 2);
 }
 
-/// The hunt's keys, as the plan screen and the pause list them.
-pub const HUNT_KEYS: [&str; 7] = [
-    "WASD or arrows: walk",
-    "Space or {a}: run",
-    "{b}: dodge",
-    "Shift: blow the horn",
-    "Click: stab",
-    "Right click: throw a spear",
-    "1 or middle click: net",
+/// The hunt's keys, each with what opens it.
+const HUNT_KEYS: [(Option<Tool>, &str); 7] = [
+    (None, "WASD or arrows: walk"),
+    (Some(Tool::Run), "Space or {a}: run"),
+    (Some(Tool::Dodge), "{b}: dodge"),
+    (Some(Tool::Horn), "Shift: blow the horn"),
+    (Some(Tool::Stab), "Click: stab"),
+    (Some(Tool::Throw), "Right click: throw a spear"),
+    (Some(Tool::Nets), "1 or middle click: net"),
 ];
+
+/// The hunt's keys that are open, as the plan screen and the pause list them.
+pub fn hunt_keys(world: &World) -> Vec<&'static str> {
+    HUNT_KEYS
+        .iter()
+        .filter(|(tool, _)| tool.is_none_or(|t| world.open(t)))
+        .map(|(_, words)| *words)
+        .collect()
+}
 
 /// The keys of this screen, on the bottom line.
 fn draw_keys(world: &World, d: &mut DrawList) {
     let plan = &world.plan;
-    let mut hints = vec![
-        Hint::key("Up/Down", "pick"),
-        Hint::key("Left/Right", "change"),
-    ];
+    let mut hints = Vec::new();
+    // With nothing to change there is nothing to pick.
+    if plan.rows() > 2 {
+        hints.push(Hint::key("Up/Down", "pick"));
+        hints.push(Hint::key("Left/Right", "change"));
+    }
     const DIGITS: [&str; 9] = ["1", "1-2", "1-3", "1-4", "1-5", "1-6", "1-7", "1-8", "1-9"];
     let tabs = plan.tabs().clamp(1, 9);
     if tabs > 1 {
         hints.push(Hint::key(DIGITS[tabs - 1], "tabs"));
     }
-    if plan.rule_of(plan.row).is_some() {
+    if plan.rule_of(plan.row).is_some() && plan.rules_open() > 1 {
         hints.push(Hint::key("Shift+Up/Down", "move rule"));
     }
     hints.push(Hint::key(
@@ -1055,7 +1130,12 @@ fn draw_map(world: &World, d: &mut DrawList) {
     d.circle(start, 2.5, INK).tag("plan_start_mark", 0);
     d.text(start + vec2(4.0, -3.0), "you", INK)
         .tag("plan_start_mark", 0);
-    for (i, spot) in world.tuning.squads.spots.iter().enumerate() {
+    let spots = if world.plan.places {
+        world.tuning.squads.spots.as_slice()
+    } else {
+        &[]
+    };
+    for (i, spot) in spots.iter().enumerate() {
         d.circle(on_map(spot.at), 2.0, DIM)
             .tag("plan_spot", i as u32);
     }

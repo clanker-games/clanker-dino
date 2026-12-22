@@ -16,7 +16,7 @@
 
 use engine::prelude::*;
 
-use crate::dinos::{Dino, Species, State, Target};
+use crate::dinos::{Dino, Ease, Species, State, Target};
 use crate::squads::{Squad, Then};
 use crate::{Phase, World, pt, yd};
 
@@ -95,13 +95,86 @@ fn hunt(world: &mut World) {
     let stock = &mut world.carry.stock;
     stock.spears -= spears;
     stock.nets -= nets;
-    world.player.spears = spears;
-    world.player.nets = nets;
+    // On an opening hunt the village lends what the stock lacks.
+    let lent = world.opening().map_or((0, 0), |h| (h.spears, h.nets));
+    world.player.spears = spears.max(lent.0);
+    world.player.nets = nets.max(lent.1);
     crate::stock::scatter(world);
+    if let Some(h) = world.opening().cloned() {
+        opening(world, &h);
+    } else {
+        add_herd(world);
+        let den = pt(world.tuning.valley.den);
+        den_hunter(world, den);
+        add_groups(world);
+    }
+    for n in 0..world.plan.fielded {
+        add_squad(world, n);
+    }
+    for squad in &mut world.squads {
+        let baits = squad.plan.rules.iter().any(|r| r.then == Then::Bait);
+        if baits && world.carry.stock.meat > 0 {
+            world.carry.stock.meat -= 1;
+            squad.meat = 1;
+        }
+    }
+}
+
+/// An opening hunt's dinosaurs (src/intro.rs): the herd it asks for, its
+/// quarry where it says and as easy as it says, and the den's hunter if it is
+/// about.
+fn opening(world: &mut World, h: &crate::intro::OpeningHunt) {
+    world.tuning.hunt.herd = h.herd;
     add_herd(world);
     let den = pt(world.tuning.valley.den);
     let hunter = world.tuning.hunter(world.carry.region);
-    let raptor = add_hunter(world, hunter, den, std::f32::consts::PI);
+    if h.quarry == hunter {
+        den_hunter(world, h.at.map_or(den, pt));
+    } else {
+        if h.hunter {
+            den_hunter(world, den);
+        }
+        if let Some(at) = h.at {
+            add_group(
+                world,
+                &crate::regions::Group {
+                    species: h.quarry,
+                    count: h.count,
+                    at,
+                    radius: 6.0,
+                },
+            );
+        }
+    }
+    let ease = Ease {
+        pace: h.pace,
+        warning: h.warning,
+        harm: h.harm,
+    };
+    for i in 0..world.dinos.len() {
+        if world.dinos[i].species != h.quarry {
+            continue;
+        }
+        let full = world.row(h.quarry).health;
+        let most = crate::intro::quarry_health(world, h, full);
+        // A den's hunter keeps its wounds from the last try, and is no warier
+        // for it: losing makes an opening hunt easier, never harder.
+        let kept = (h.quarry == hunter)
+            .then_some(world.carry.here().raptor_health)
+            .flatten();
+        let healed = (world.tuning.hunt.heal * most as f32).round() as u32;
+        let d = &mut world.dinos[i];
+        d.health = kept.map_or(most, |k| (k + healed).clamp(1, most));
+        d.max_health = most;
+        d.wary = 0.0;
+        d.ease = Some(ease);
+    }
+}
+
+/// The den's hunter at `at`, with what the last hunt left in it.
+fn den_hunter(world: &mut World, at: Vec2) {
+    let hunter = world.tuning.hunter(world.carry.region);
+    let raptor = add_hunter(world, hunter, at, std::f32::consts::PI);
     let t = world.tuning.hunt.clone();
     let carry = world.carry.here();
     let hardy = world.tuning.hardy(world.carry.region);
@@ -114,17 +187,6 @@ fn hunt(world: &mut World) {
         d.spears = carry.raptor_spears;
     }
     d.wary = (t.wary * carry.raptor_scars as f32).min(t.wary_most);
-    add_groups(world);
-    for n in 0..world.plan.fielded {
-        add_squad(world, n);
-    }
-    for squad in &mut world.squads {
-        let baits = squad.plan.rules.iter().any(|r| r.then == Then::Bait);
-        if baits && world.carry.stock.meat > 0 {
-            world.carry.stock.meat -= 1;
-            squad.meat = 1;
-        }
-    }
 }
 
 fn add_herd(world: &mut World) {
@@ -146,27 +208,31 @@ fn add_herd(world: &mut World) {
 /// The region's other dinosaurs, each group round its own place (M6).
 fn add_groups(world: &mut World) {
     let groups = world.tuning.groups(world.carry.region).to_vec();
-    for g in groups {
-        let middle = pt(g.at);
-        let r = yd(g.radius);
-        let row = world.tuning.species.of(g.species).clone();
-        // Spread round the middle, so no two start on top of each other.
-        let start = world.rng.range_f32(0.0, std::f32::consts::TAU);
-        let share = std::f32::consts::TAU / g.count.max(1) as f32;
-        for k in 0..g.count {
-            let angle = start + share * k as f32 + world.rng.range_f32(-0.3, 0.3) * share;
-            let dist = if g.count == 1 {
-                0.0
-            } else {
-                world.rng.range_f32(r * 0.4, r * 0.6)
-            };
-            let heading = world.rng.range_f32(-3.1, 3.1);
-            let pos = middle + Vec2::from_angle(angle) * dist;
-            let id = world.ids.next_id();
-            let mut dino = Dino::new(id, g.species, pos, heading, &row);
-            dino.area = Some((middle, r));
-            world.dinos.push(dino);
-        }
+    for g in &groups {
+        add_group(world, g);
+    }
+}
+
+fn add_group(world: &mut World, g: &crate::regions::Group) {
+    let middle = pt(g.at);
+    let r = yd(g.radius);
+    let row = world.tuning.species.of(g.species).clone();
+    // Spread round the middle, so no two start on top of each other.
+    let start = world.rng.range_f32(0.0, std::f32::consts::TAU);
+    let share = std::f32::consts::TAU / g.count.max(1) as f32;
+    for k in 0..g.count {
+        let angle = start + share * k as f32 + world.rng.range_f32(-0.3, 0.3) * share;
+        let dist = if g.count == 1 {
+            0.0
+        } else {
+            world.rng.range_f32(r * 0.4, r * 0.6)
+        };
+        let heading = world.rng.range_f32(-3.1, 3.1);
+        let pos = middle + Vec2::from_angle(angle) * dist;
+        let id = world.ids.next_id();
+        let mut dino = Dino::new(id, g.species, pos, heading, &row);
+        dino.area = Some((middle, r));
+        world.dinos.push(dino);
     }
 }
 
