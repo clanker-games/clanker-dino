@@ -11,6 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v0.4 · 2026-12-23
+
+## Gameplay
+
 - A new game now starts with a walk, a click and one lame duckbill. Each of the first twelve hunts has its own quarry and brings one new thing: running, throwing, dodging, the horn and your first squad, the log, giving orders, the workbench, the net, the pit, the longhouse, then every order.
 - Lose one of those hunts and you play it again with a slightly weaker quarry, and the village lends you spears if you are out.
 - Press 0 in the village to skip them and have everything at once. A game you have already won a hunt in keeps everything it had.
