@@ -20,6 +20,7 @@ v0.3, dated today, and commits nothing. -->
 - The screen shows only what you have so far: a key, a readout, a trap or a village station is not there until the hunt that brings it.
 - After each opening hunt, the results say what the next one is and what is new in it.
 - The hunt board says how to give a squad its first order.
+- The game has its own icon, in its window and on the taskbar.
 
 ## Fixes
 
