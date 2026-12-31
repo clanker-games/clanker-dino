@@ -13,6 +13,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- The menu is a cave's wall with a hunt painted on it: a red hand marks the row you are on, and under the rows are your spears, the hunt and how many hunters still stand.
+
 ## Fixes
 
 # v0.7 · 2026-12-31

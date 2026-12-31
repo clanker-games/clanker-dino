@@ -17,6 +17,7 @@ pub mod dinos;
 pub mod feel;
 pub mod hud;
 pub mod intro;
+pub mod menu;
 pub mod nets;
 pub mod noise;
 pub mod pause;
@@ -906,6 +907,7 @@ impl World {
 impl Game for World {
     const NAME: &'static str = "dino";
     const TITLE: &'static str = "Dino";
+    const MENU: MenuLook = menu::LOOK;
     const ICON: Option<&'static [u8]> = Some(include_bytes!("../icon.png"));
     /// 640×360 at 4 pixels a yard, the view 160 by 90 yards (design, "On
     /// Clanker Engine").
@@ -1078,6 +1080,10 @@ impl Game for World {
         d.camera(Vec2::ZERO);
         hud::draw(self, d);
         pause::draw(self, d);
+    }
+
+    fn draw_menu(&self, _seat: u32, menu: &MenuView, d: &mut DrawList) {
+        menu::draw(self, menu, d);
     }
 
     /// The end of a hunt and a craft save the village.

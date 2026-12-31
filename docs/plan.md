@@ -2,6 +2,15 @@
 
 The milestones are in `design.md`. This is where the work stands.
 
+## The menu's own look, 2026-12-31
+
+Matthew picked the cave painting from two mockups, for the menu Esc opens. `src/menu.rs` draws it (the engine's A201): the rows in worn paint with a red hand at the one chosen, a hornface and hunters painted beside them, and under them the spears, `World::hunt_goal` and the hunters standing, the player counted.
+
+- The painting is always the hornface, whatever the hunt is after. The two hunters nearest the rows leave when a row is long, as on the settings.
+- The spears wait for the hunt that brings throwing and the hunters for the first squad, as the bar over the hunt does. In the village they are what the next hunt takes.
+- The pause on Enter, with the keys and the map, is as it was.
+- Check: `tests/menu.rs`. Not checked: a person seeing it in a window.
+
 ## The time played, 2026-12-30
 
 Matthew asked, of every game in the launcher (the engine's A226): "can we show time played for each game? i don't want just how long it was opened, because if i pause a game or i am in the menu, it should not count that as play time", and "Do the rest" once Logger had it.
