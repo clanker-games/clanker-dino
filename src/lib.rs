@@ -1124,6 +1124,13 @@ impl Game for World {
         ))
     }
 
+    /// The launcher's time played (the engine's A226) leaves out the hunt's
+    /// pause and its results, which wait for a press with nothing played. The
+    /// village and the plan screen are play.
+    fn in_play(&self, _seat: u32) -> bool {
+        !self.paused && self.phase != Phase::Over
+    }
+
     fn set_tuning(&mut self, tuning: Tuning) {
         self.tuning = tuning;
         self.tuning.enter(self.carry.region);

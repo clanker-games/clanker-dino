@@ -2,6 +2,13 @@
 
 The milestones are in `design.md`. This is where the work stands.
 
+## The time played, 2026-12-30
+
+Matthew asked, of every game in the launcher (the engine's A226): "can we show time played for each game? i don't want just how long it was opened, because if i pause a game or i am in the menu, it should not count that as play time", and "Do the rest" once Logger had it.
+
+- The engine counts it, and leaves out its own menu and the window behind another. **The game leaves out** its pause and a hunt's results, which wait for a press (`Game::in_play`). The village, the plan screen and the moments a hunt is won or routed are play.
+- Check: `tests/results.rs`.
+
 ## The opening hunts, 2026-12-22
 
 Matthew found the game still overwhelming for a new player, and asked for what the player controls to ramp up from the start, new commands coming with new hunts. Before, the first hunt had all seven keys, a raptor, a squad's three rules and every readout; only the village opened a part at a time. Now a new game is a ladder of twelve opening hunts. Each has a quarry the player cannot get with what they have, and brings the one thing that gets it:

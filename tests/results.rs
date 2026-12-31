@@ -221,3 +221,41 @@ fn hit_twice_by_a_tail_swing_the_tip_says_to_run_clear() {
         assert!(line.len() <= WIDTH, "{line}");
     }
 }
+
+#[test]
+fn the_pause_and_the_results_are_no_time_played() {
+    let enter = Input {
+        start: true,
+        ..Input::NONE
+    };
+    assert!(common::world("plan").in_play(0), "the plan screen is play");
+    let mut world = common::world("village");
+    assert_eq!(world.phase, Phase::Village);
+    assert!(world.in_play(0), "the village is play");
+    common::set_out(&mut world);
+    assert!(world.in_play(0));
+
+    common::step(&mut world, enter);
+    assert!(world.paused);
+    assert!(!world.in_play(0));
+    common::hold(&mut world, Input::NONE, 60);
+    assert!(!world.in_play(0));
+    common::step(&mut world, enter);
+    assert!(!world.paused);
+    assert!(world.in_play(0));
+
+    // The rout runs by itself; the results after it wait for a press.
+    world.player.health = 0;
+    world.player.down = true;
+    common::step(&mut world, Input::NONE);
+    assert_eq!(world.phase, Phase::Rout);
+    assert!(world.in_play(0));
+    until_over(&mut world);
+    assert!(!world.in_play(0));
+    common::hold(&mut world, Input::NONE, 60);
+    assert_eq!(world.phase, Phase::Over);
+    assert!(!world.in_play(0));
+    common::step(&mut world, enter);
+    assert_eq!(world.phase, Phase::Village);
+    assert!(world.in_play(0));
+}
